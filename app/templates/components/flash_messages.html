@@ -1,0 +1,9 @@
+{% if flash_messages %}
+  <div class="flash-stack">
+    {% for flash in flash_messages %}
+      <div class="flash-card flash-{{ flash.level }}" role="alert">
+        {{ flash.message }}
+      </div>
+    {% endfor %}
+  </div>
+{% endif %}

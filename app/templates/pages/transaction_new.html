@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+
+{% block title %}Thêm giao dịch{% endblock %}
+{% block page_kicker %}{% if selected_month %}{{ selected_month|month_label }}{% endif %}{% endblock %}
+{% block page_title %}Thêm giao dịch{% endblock %}
+{% block page_subtitle %}Tối ưu cho nhịp nhập tiền thật nhanh trên điện thoại, nhưng vẫn đủ chỗ cho ngày, phương thức và ghi chú khi cần.{% endblock %}
+{% block appbar_action %}
+  <a class="icon-action" href="/transactions{% if selected_month %}?month={{ selected_month }}{% endif %}" aria-label="Đóng">
+    <svg class="app-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <use href="#icon-close"></use>
+    </svg>
+  </a>
+{% endblock %}
+
+{% block content %}
+  {% if selected_month %}
+    {% if leaf_items %}
+      <section class="quick-entry-shell">
+        <form action="/transactions" method="post" class="form-panel">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="budget_item_id" value="{% if quick_items %}{{ quick_items[0].id }}{% elif leaf_items %}{{ leaf_items[0].id }}{% endif %}">
+          <div class="amount-panel">
+            <label class="form-label">Số tiền</label>
+            <input class="form-control amount-input" type="text" inputmode="numeric" name="amount" placeholder="0" autocomplete="off" autofocus required>
+            <div class="amount-underline"></div>
+            <div class="preset-row mt-3">
+              <button class="preset-chip" type="button" data-add="10000">+10k</button>
+              <button class="preset-chip" type="button" data-add="15000">+15k</button>
+              <button class="preset-chip" type="button" data-add="40000">+40k</button>
+              <button class="preset-chip" type="button" data-add="45000">+45k</button>
+            </div>
+          </div>
+
+          {% if quick_items %}
+            <div>
+              <label class="form-label">Danh mục nhanh</label>
+              <div class="quick-category-grid">
+                {% for item in quick_items %}
+                  <label class="quick-category">
+                    <input type="radio" name="budget_item_choice" value="{{ item.id }}" data-budget-item-choice {% if loop.first %}checked{% endif %}>
+                    <span>{{ quick_category_labels.get(item.code, item.name) }}</span>
+                  </label>
+                {% endfor %}
+              </div>
+            </div>
+          {% endif %}
+
+          <details class="quick-details">
+            <summary>Thêm chi tiết</summary>
+            <div class="form-grid mt-3">
+              <label class="form-label">Ngày</label>
+              <input class="form-control" type="date" name="transaction_date" value="{{ default_date.isoformat() }}" required>
+
+              <label class="form-label">Loại giao dịch</label>
+              <select class="form-select" name="transaction_type">
+                <option value="EXPENSE">EXPENSE</option>
+                <option value="INCOME">INCOME</option>
+                <option value="SAVING_TRANSFER">SAVING_TRANSFER</option>
+                <option value="DEBT_PAYMENT">DEBT_PAYMENT</option>
+              </select>
+
+              <label class="form-label">Hoặc chọn danh mục khác</label>
+              <select class="form-select" name="budget_item_picker">
+                {% for item in leaf_items %}
+                  <option value="{{ item.id }}">{{ item.name }}</option>
+                {% endfor %}
+              </select>
+
+              <label class="form-label">Phương thức thanh toán</label>
+              <select class="form-select" name="payment_method">
+                {% for method in ['CASH', 'BANK_TRANSFER', 'E_WALLET', 'CARD'] %}
+                  <option value="{{ method }}" {% if default_payment_method.value == method %}selected{% endif %}>{{ method }}</option>
+                {% endfor %}
+              </select>
+
+              <label class="form-label">Ghi chú</label>
+              <textarea class="form-control" rows="2" name="note"></textarea>
+            </div>
+          </details>
+
+          <div class="number-pad mt-4">
+            <button class="pad-key" type="button" data-key="1">1</button>
+            <button class="pad-key" type="button" data-key="2">2</button>
+            <button class="pad-key" type="button" data-key="3">3</button>
+            <button class="pad-key" type="button" data-key="4">4</button>
+            <button class="pad-key" type="button" data-key="5">5</button>
+            <button class="pad-key" type="button" data-key="6">6</button>
+            <button class="pad-key" type="button" data-key="7">7</button>
+            <button class="pad-key" type="button" data-key="8">8</button>
+            <button class="pad-key" type="button" data-key="9">9</button>
+            <button class="pad-key pad-key--wide" type="button" data-key="clear">Xóa</button>
+            <button class="pad-key" type="button" data-key="0">0</button>
+            <button class="pad-key" type="button" data-key="backspace">
+              <svg class="app-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <use href="#icon-backspace"></use>
+              </svg>
+            </button>
+          </div>
+
+          <button class="btn btn-primary w-100 mt-4" type="submit">Lưu giao dịch</button>
+        </form>
+
+        <aside class="feature-card">
+          <p class="label-caps">Nhịp ghi nhanh</p>
+          <h2 class="section-title">Đi thật gọn</h2>
+          <p class="page-subtitle mb-0">
+            Danh mục sẽ ưu tiên các mục hay dùng. Bạn vẫn có thể bung phần chi tiết khi cần đổi loại giao dịch hoặc thêm ghi chú.
+          </p>
+
+          {% if last_transaction %}
+            <div class="notice-card mt-4">
+              <strong>Giao dịch gần nhất</strong>
+              <div class="small mt-2">
+                {{ last_transaction.budget_item.name }} · {{ last_transaction.amount|currency }} · {{ last_transaction.payment_method.value }}
+              </div>
+            </div>
+
+            <form action="/transactions/repeat-last" method="post" class="mt-3">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button class="btn btn-outline-dark w-100" type="submit">Lặp lại giao dịch gần nhất</button>
+            </form>
+          {% endif %}
+        </aside>
+      </section>
+    {% else %}
+      <div class="empty-card">
+        <p>Tháng này chưa có budget item lá để gắn giao dịch.</p>
+        <a class="btn btn-primary w-100" href="/budgets/{{ selected_month }}">Thêm budget item trước</a>
+      </div>
+    {% endif %}
+  {% else %}
+    <div class="empty-card">
+      <p>Bạn chưa có tháng ngân sách nào để gắn giao dịch.</p>
+      <a class="btn btn-primary" href="/budgets">Tạo tháng ngân sách</a>
+    </div>
+  {% endif %}
+{% endblock %}
+
+{% block scripts %}
+  <script>
+    const amountInput = document.querySelector(".amount-input");
+    const hiddenBudgetItemInput = document.querySelector("input[name='budget_item_id']");
+    const budgetPicker = document.querySelector("select[name='budget_item_picker']");
+    const transactionForm = document.querySelector("form[action='/transactions']");
+
+    function formatMoney(raw) {
+      if (!raw) return "";
+      const numberValue = Number(raw);
+      return Number.isFinite(numberValue) ? numberValue.toLocaleString("vi-VN") : raw;
+    }
+
+    function normalizeRaw(raw) {
+      return String(raw || "").replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+    }
+
+    function setRawAmount(raw) {
+      if (!amountInput) return;
+      const clean = normalizeRaw(raw);
+      amountInput.dataset.raw = clean;
+      amountInput.value = clean ? formatMoney(clean) : "";
+    }
+
+    if (amountInput) {
+      setRawAmount(amountInput.value);
+      amountInput.addEventListener("input", () => {
+        setRawAmount(amountInput.value);
+      });
+    }
+
+    document.querySelectorAll("[data-add]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const current = Number(amountInput?.dataset.raw || "0");
+        setRawAmount(String(current + Number(button.dataset.add)));
+      });
+    });
+
+    document.querySelectorAll("[data-budget-item-choice]").forEach((radio) => {
+      radio.addEventListener("change", () => {
+        hiddenBudgetItemInput.value = radio.value;
+        if (budgetPicker) {
+          budgetPicker.value = radio.value;
+        }
+      });
+    });
+
+    if (budgetPicker) {
+      budgetPicker.addEventListener("change", () => {
+        hiddenBudgetItemInput.value = budgetPicker.value;
+        const matchingRadio = document.querySelector(`[data-budget-item-choice][value="${budgetPicker.value}"]`);
+        if (matchingRadio) {
+          matchingRadio.checked = true;
+        }
+      });
+    }
+
+    document.querySelectorAll("[data-key]").forEach((button) => {
+      button.addEventListener("click", () => {
+        const key = button.dataset.key;
+        const current = amountInput?.dataset.raw || "";
+        if (key === "clear") {
+          setRawAmount("");
+          return;
+        }
+        if (key === "backspace") {
+          setRawAmount(current.slice(0, -1));
+          return;
+        }
+        setRawAmount(`${current}${key}`);
+      });
+    });
+
+    transactionForm?.addEventListener("submit", () => {
+      if (amountInput?.dataset.raw) {
+        amountInput.value = amountInput.dataset.raw;
+      }
+    });
+  </script>
+{% endblock %}

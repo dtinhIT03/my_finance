@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+
+{% block title %}Giao dịch{% endblock %}
+{% block page_kicker %}{% if selected_month %}{{ selected_month|month_label }}{% endif %}{% endblock %}
+{% block page_title %}Lịch sử giao dịch{% endblock %}
+{% block page_subtitle %}Xem lại từng ngày, sửa thật nhanh và giữ toàn bộ dòng tiền trong một giao diện đủ sạch để đọc.{% endblock %}
+
+{% block content %}
+  {% if budget_months %}
+    <section class="pill-row" aria-label="Lọc theo tháng">
+      <a class="month-pill {% if not selected_month %}active{% endif %}" href="/transactions">Tất cả</a>
+      {% for budget_month in budget_months %}
+        <a class="month-pill {% if budget_month.month == selected_month %}active{% endif %}" href="/transactions?month={{ budget_month.month }}">
+          {{ budget_month.month|month_label }}
+        </a>
+      {% endfor %}
+    </section>
+  {% endif %}
+
+  <section class="search-shell">
+    <svg class="app-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <use href="#icon-search"></use>
+    </svg>
+    <span>Tìm kiếm giao dịch...</span>
+  </section>
+
+  <section class="feature-card">
+    <div class="section-heading">
+      <div>
+        <p class="label-caps">Dòng tiền đã ghi</p>
+        <h2 class="section-title">Các ngày gần đây</h2>
+      </div>
+      <a href="/transactions/new{% if selected_month %}?month={{ selected_month }}{% endif %}" class="btn btn-primary btn-sm">Thêm mới</a>
+    </div>
+    {% if last_deleted_transaction_id %}
+      <form action="/transactions/{{ last_deleted_transaction_id }}/undo" method="post" class="notice-card mb-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <div class="split-row">
+          <div>
+            <strong>Giao dịch vừa xóa vẫn có thể khôi phục.</strong>
+            <div class="small">Nếu xóa nhầm, hoàn tác ngay trước khi tiếp tục ghi giao dịch mới.</div>
+          </div>
+          <button class="btn btn-outline-dark btn-sm" type="submit">Hoàn tác</button>
+        </div>
+      </form>
+    {% endif %}
+    {% if transactions %}
+      <div class="list-stack">
+        {% for date_group in transactions|groupby("transaction_date")|reverse %}
+          {% set ns = namespace(total=0) %}
+          {% for transaction in date_group.list %}
+            {% if transaction.transaction_type.value == 'INCOME' %}
+              {% set ns.total = ns.total + transaction.amount %}
+            {% else %}
+              {% set ns.total = ns.total - transaction.amount %}
+            {% endif %}
+          {% endfor %}
+          <section class="day-group">
+            <div class="day-header">
+              <h2>{{ date_group.grouper|date_vi }}</h2>
+              <div class="day-total {% if ns.total >= 0 %}amount-positive{% else %}amount-negative{% endif %}">
+                Tổng: {% if ns.total >= 0 %}+{% endif %}{{ ns.total|currency }}
+              </div>
+            </div>
+            <div class="list-stack">
+              {% for transaction in date_group.list %}
+                {% set is_income = transaction.transaction_type.value == 'INCOME' %}
+                <article class="transaction-card">
+                  <div class="transaction-icon">{{ transaction.budget_item.name[:1] }}</div>
+                  <div class="transaction-content">
+                    <strong>{{ transaction.budget_item.name }}</strong>
+                    <div class="row-subtitle">
+                      {{ transaction.transaction_type.value }} · {{ transaction.payment_method.value }}
+                    </div>
+                    {% if transaction.note %}
+                      <div class="small">{{ transaction.note }}</div>
+                    {% endif %}
+                    <div class="transaction-actions">
+                      <a href="/transactions/{{ transaction.id }}/edit">Sửa</a>
+                      <form action="/transactions/{{ transaction.id }}/delete" method="post">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                        <button type="submit">Xóa</button>
+                      </form>
+                    </div>
+                  </div>
+                  <div class="row-amount {% if is_income %}amount-positive{% else %}amount-negative{% endif %}">
+                    {% if is_income %}+{% else %}-{% endif %}{{ transaction.amount|currency }}
+                  </div>
+                </article>
+              {% endfor %}
+            </div>
+          </section>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-card">
+        <p>Chưa có giao dịch nào.</p>
+        <a href="/transactions/new{% if selected_month %}?month={{ selected_month }}{% endif %}" class="btn btn-primary">Ghi giao dịch đầu tiên</a>
+      </div>
+    {% endif %}
+  </section>
+{% endblock %}

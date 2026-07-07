@@ -1,0 +1,159 @@
+{% extends "base.html" %}
+
+{% block title %}Báo cáo{% endblock %}
+{% block page_kicker %}{{ selected_month|month_label }}{% endblock %}
+{% block page_title %}Báo cáo tháng{% endblock %}
+{% block page_subtitle %}Số liệu chính đi trước, biểu đồ đi sau. Mục tiêu là để bạn hiểu tháng này đang cân bằng hay lệch nhịp ở đâu.{% endblock %}
+
+{% block content %}
+  {% if budget_months %}
+    <section class="pill-row" aria-label="Chọn tháng báo cáo">
+      {% for budget_month in budget_months %}
+        <a class="month-pill {% if budget_month.month == selected_month %}active{% endif %}" href="/reports?month={{ budget_month.month }}">
+          {{ budget_month.month|month_label }}
+        </a>
+      {% endfor %}
+    </section>
+  {% endif %}
+
+  <section class="metric-grid">
+    <article class="report-card report-highlight">
+      <p class="label-caps">Tỉ lệ tiết kiệm</p>
+      <div class="report-number">{{ report.saving_rate|round(2) }}%</div>
+    </article>
+    <article class="report-card report-highlight">
+      <p class="label-caps">Chi tiêu TB ngày</p>
+      <div class="report-number secondary">{{ report.average_daily_spend|currency }}</div>
+    </article>
+  </section>
+
+  <section class="notice-card notice-warm">
+    <strong>Khoản chi nhỏ trong tháng</strong>
+    <div class="small mt-2">
+      Những giao dịch dưới 100.000 đ cộng lại thành {{ report.small_spend_total|currency }}.
+    </div>
+  </section>
+
+  <section class="feature-card">
+    <div class="section-heading">
+      <div>
+        <p class="label-caps">Chi tiêu chính</p>
+        <h2 class="section-title">Top-level categories</h2>
+      </div>
+    </div>
+    {% if report.top_level_spend %}
+      <div class="list-stack">
+        {% for row in report.top_level_spend %}
+          {% set progress = ((row.actual / row.planned) * 100) if row.planned else 0 %}
+          <div class="list-row">
+            <div class="w-100">
+              <div class="budget-summary-row">
+                <div>
+                  <div class="row-title">{{ row.name }}</div>
+                  <div class="row-subtitle">Kế hoạch {{ row.planned|currency }}</div>
+                </div>
+                <div class="row-amount">{{ row.actual|currency }}</div>
+              </div>
+              <div class="progress-rail mt-3">
+                <div class="progress-fill {% if progress > 100 %}progress-fill--danger{% elif progress > 80 %}progress-fill--warning{% endif %}" style="width: {{ 100 if progress > 100 else progress }}%"></div>
+              </div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-card">
+        <p>Tháng này chưa có dữ liệu chi tiêu cấp cao.</p>
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="feature-card">
+    <div class="section-heading">
+      <div>
+        <p class="label-caps">Điểm nổi bật</p>
+        <h2 class="section-title">Top 5 giao dịch lớn</h2>
+      </div>
+    </div>
+    {% if report.top_transactions %}
+      <div class="list-stack">
+        {% for transaction in report.top_transactions %}
+          {% set is_income = transaction.transaction_type.value == 'INCOME' %}
+          <div class="list-row">
+            <div>
+              <div class="row-title">{{ transaction.budget_item.name }}</div>
+              <div class="row-subtitle">{{ transaction.transaction_date|date_vi }} · {{ transaction.payment_method.value }}</div>
+            </div>
+            <div class="row-amount {% if is_income %}amount-positive{% else %}amount-negative{% endif %}">
+              {% if is_income %}+{% else %}-{% endif %}{{ transaction.amount|currency }}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-card">
+        <p>Chưa có giao dịch đủ dữ liệu để tạo highlight.</p>
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="feature-card">
+    <div class="section-heading chart-title">
+      <div>
+        <p class="label-caps">Biểu đồ quan sát</p>
+        <h2 class="section-title">Thực tế so với kế hoạch</h2>
+      </div>
+    </div>
+    <div class="report-chart-wrap">
+      <canvas id="reportChart" height="220"></canvas>
+    </div>
+  </section>
+{% endblock %}
+
+{% block scripts %}
+  <script>
+    const reportRows = {{ report.top_level_spend | tojson }};
+    const canvas = document.getElementById("reportChart");
+    if (canvas && reportRows.length) {
+      new Chart(canvas, {
+        type: "bar",
+        data: {
+          labels: reportRows.map((row) => row.name),
+          datasets: [
+            {
+              label: "Thực tế",
+              data: reportRows.map((row) => row.actual),
+              backgroundColor: "#154212",
+              borderRadius: 14
+            },
+            {
+              label: "Kế hoạch",
+              data: reportRows.map((row) => row.planned),
+              backgroundColor: "rgba(21, 66, 18, 0.18)",
+              borderRadius: 14
+            }
+          ]
+        },
+        options: {
+          plugins: {
+            legend: {
+              labels: {
+                usePointStyle: true,
+                boxWidth: 10,
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false }
+            },
+            y: {
+              beginAtZero: true,
+              grid: { color: "rgba(104, 86, 65, 0.12)" }
+            }
+          }
+        }
+      });
+    }
+  </script>
+{% endblock %}

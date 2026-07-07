@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+
+{% block title %}Khởi tạo app{% endblock %}
+{% block page_kicker %}Bước đầu tiên{% endblock %}
+{% block page_title %}Bắt đầu với tháng đầu tiên{% endblock %}
+{% block page_subtitle %}Tạo một tháng ngân sách đầu tiên để mở dashboard, flow ghi giao dịch và toàn bộ nhịp check-in hằng ngày.{% endblock %}
+
+{% block content %}
+  <section class="hero-card">
+    <p class="label-caps">Repo đang mới hoàn toàn</p>
+    <div class="hero-amount">Chưa có tháng nào</div>
+    <p class="hero-support">Bắt đầu bằng một template có sẵn hoặc tạo tháng trống. Sau bước này toàn bộ app sẽ mở đúng flow sử dụng.</p>
+  </section>
+
+  <section class="empty-card">
+    <p>Bước đầu tiên là tạo một tháng ngân sách từ template hoặc custom.</p>
+    <a href="/budgets" class="btn btn-primary">Mở trang ngân sách</a>
+  </section>
+{% endblock %}

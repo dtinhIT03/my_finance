@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+
+{% block title %}Ngân sách{% endblock %}
+{% block page_kicker %}Lập kế hoạch từng tháng{% endblock %}
+{% block page_title %}Tạo ngân sách mới{% endblock %}
+{% block page_subtitle %}Bắt đầu tháng mới bằng một khung đủ rõ: chọn mẫu, nhập thu nhập, rồi tinh chỉnh tiếp ở màn chi tiết.{% endblock %}
+
+{% block content %}
+  <section class="form-panel">
+    <div class="section-heading">
+      <div>
+        <p class="label-caps">Khởi tạo tháng</p>
+        <h2 class="section-title">Bắt đầu có chủ đích</h2>
+      </div>
+    </div>
+    <form action="/budgets" method="post" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="form-grid two">
+        <div>
+          <label class="form-label">Tháng dự kiến</label>
+          <input class="form-control" type="month" name="month" required>
+        </div>
+        <div>
+          <label class="form-label">Thu nhập dự kiến</label>
+          <input class="form-control" type="number" name="planned_income" id="planned-income-input" required min="1" placeholder="15000000">
+        </div>
+      </div>
+
+      <div>
+        <label class="form-label">Chọn mẫu phân bổ</label>
+        <div class="template-grid">
+          <label class="template-choice">
+            <input type="radio" name="template_type" value="" checked data-template-income="">
+            <span>
+              <strong>Tự do</strong>
+              <small>Khởi tạo tháng trống để bạn tự cấu trúc từ đầu.</small>
+            </span>
+          </label>
+          {% for template in template_options %}
+            <label class="template-choice">
+              <input
+                type="radio"
+                name="template_type"
+                value="{{ template.type.value }}"
+                data-template-income="{{ template.planned_income }}"
+              >
+              <span>
+                <strong>{{ template.name }}</strong>
+                <small>{{ template.planned_income|currency }} · {{ template.items|length }} hạng mục gốc</small>
+              </span>
+            </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="form-grid two">
+        <div>
+          <label class="form-label">Sao chép từ tháng trước</label>
+          <select class="form-select" name="source_month">
+            <option value="">Không sao chép</option>
+            {% for budget_month in budget_months %}
+              <option value="{{ budget_month.month }}">{{ budget_month.month|month_label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="form-label">Ghi chú</label>
+          <textarea class="form-control" rows="3" name="notes" placeholder="Mục tiêu tháng này là..."></textarea>
+        </div>
+      </div>
+
+      <button class="btn btn-primary w-100" type="submit">Tạo ngân sách</button>
+    </form>
+  </section>
+
+  <section class="feature-card">
+    <div class="section-heading">
+      <div>
+        <p class="label-caps">Danh sách tháng</p>
+        <h2 class="section-title">Những tháng đã có</h2>
+      </div>
+      <span class="pill-stat">{{ budget_months|length }} tháng</span>
+    </div>
+    {% if budget_months %}
+      <div class="list-stack">
+        {% for budget_month in budget_months %}
+          <a class="budget-month-card" href="/budgets/{{ budget_month.month }}">
+            <p class="month-name">{{ budget_month.month|month_label }}</p>
+            <div class="month-income">{{ budget_month.planned_income|currency }}</div>
+            <div class="budget-meta-row">
+              <span class="row-subtitle">
+                {% if budget_month.template_type %}
+                  {{ budget_month.template_type.value }}
+                {% else %}
+                  CUSTOM
+                {% endif %}
+              </span>
+              <span class="status-pill {% if budget_month.status.value == 'ACTIVE' %}is-active{% elif budget_month.status.value == 'CLOSED' %}is-disabled{% else %}is-pending{% endif %}">
+                {{ budget_month.status.value }}
+              </span>
+            </div>
+          </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-card">
+        <p>Chưa có tháng nào được tạo.</p>
+      </div>
+    {% endif %}
+  </section>
+{% endblock %}
+
+{% block scripts %}
+  <script>
+    const incomeInput = document.getElementById("planned-income-input");
+    document.querySelectorAll("input[name='template_type']").forEach((radio) => {
+      radio.addEventListener("change", () => {
+        if (!incomeInput) return;
+        if (radio.dataset.templateIncome) {
+          incomeInput.value = radio.dataset.templateIncome;
+        }
+      });
+    });
+  </script>
+{% endblock %}

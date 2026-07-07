@@ -1,0 +1,260 @@
+{% extends "base.html" %}
+
+{% block title %}Cài đặt{% endblock %}
+{% block page_kicker %}Thiết bị & dữ liệu{% endblock %}
+{% block page_title %}Thông báo & Nhắc nhở{% endblock %}
+{% block page_subtitle %}Giữ nhịp check-in hằng ngày, theo dõi thiết bị đã lưu và quản lý dữ liệu cá nhân trong cùng một nơi.{% endblock %}
+
+{% block content %}
+  <section class="feature-card">
+    <div class="section-heading">
+      <div>
+        <p class="label-caps">Reminder & Push</p>
+        <h2 class="section-title">Cài đặt cho thiết bị này</h2>
+      </div>
+    </div>
+
+    <div class="metric-grid mb-3">
+      <article class="metric-card">
+        <p>Thiết bị đã subscribe</p>
+        <strong>{{ reminder_summary.subscription_count }}</strong>
+      </article>
+      <article class="metric-card">
+        <p>Thiết bị đang bật nhắc</p>
+        <strong>{{ reminder_summary.enabled_count }}</strong>
+      </article>
+      <article class="metric-card">
+        <p>VAPID server</p>
+        <strong>{% if reminder_summary.push_configured %}Sẵn sàng{% else %}Chưa có{% endif %}</strong>
+      </article>
+      <article class="metric-card">
+        <p>Mặc định giờ nhắc</p>
+        <strong>{{ reminder_summary.default_reminder_time }}</strong>
+      </article>
+    </div>
+
+    <div class="toggle-line">
+      <div>
+        <strong>Bật nhắc nhở</strong>
+        <div class="small">Notification chỉ xin quyền sau thao tác bấm nút, đúng chuẩn trình duyệt di động.</div>
+      </div>
+      <div class="form-check form-switch mb-0">
+        <input class="form-check-input" type="checkbox" id="reminder-enabled" checked>
+      </div>
+    </div>
+
+    <div class="form-grid two mt-3">
+      <div>
+        <label class="form-label">Giờ nhắc cho thiết bị này</label>
+        <input class="form-control" type="time" id="reminder-time" value="{{ reminder_summary.default_reminder_time }}">
+      </div>
+    </div>
+
+    <div class="quick-actions mt-3">
+      <button class="btn btn-primary" type="button" id="save-push-settings">
+        Bật hoặc cập nhật notification trên thiết bị này
+      </button>
+      <form action="/settings/reminders/run" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="btn btn-outline-dark w-100" type="submit">Chạy kiểm tra reminder đến hạn</button>
+      </form>
+    </div>
+
+    <div class="notice-card mt-3" id="push-status">
+      {% if reminder_summary.push_configured %}
+        Server đã sẵn sàng gửi push khi có subscription hợp lệ.
+      {% else %}
+        Chưa có VAPID key nên app có thể lưu subscription nhưng chưa gửi push thật được.
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="notice-card notice-warm">
+    <strong>Ghi chép nhanh chóng</strong>
+    <div class="small mt-2">
+      Khi notification hoạt động ổn, người dùng có thể chạm vào thông báo hằng ngày để mở thẳng màn hình thêm giao dịch.
+    </div>
+  </section>
+
+  <section class="feature-card">
+    <div class="section-heading">
+      <div>
+        <p class="label-caps">Thiết bị đã lưu</p>
+        <h2 class="section-title">Những nơi đang nhận nhắc</h2>
+      </div>
+    </div>
+    {% if reminder_summary.subscriptions %}
+      <div class="device-list">
+        {% for subscription in reminder_summary.subscriptions %}
+          <article class="device-card">
+            <div class="device-card-row">
+              <div>
+                <strong>{{ subscription.timezone }}</strong>
+                <div class="small">{{ subscription.reminder_time.strftime("%H:%M") }} · #{{ subscription.id }}</div>
+                <div class="small">
+                  {% if subscription.last_reminder_date %}
+                    Lần nhắc gần nhất: {{ subscription.last_reminder_date.isoformat() }}
+                  {% else %}
+                    Chưa gửi reminder nào
+                  {% endif %}
+                </div>
+              </div>
+              <span class="status-pill {% if subscription.enabled %}is-enabled{% else %}is-disabled{% endif %}">
+                {% if subscription.enabled %}Bật{% else %}Tắt{% endif %}
+              </span>
+            </div>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-card">
+        <p>Chưa có thiết bị nào subscribe.</p>
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="feature-card">
+    <div class="section-heading">
+      <div>
+        <p class="label-caps">Dữ liệu cá nhân</p>
+        <h2 class="section-title">Xuất dữ liệu</h2>
+      </div>
+    </div>
+    <div class="action-grid">
+      <a class="action-tile" href="/settings/export/json">
+        <span class="icon-chip">
+          <svg class="app-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <use href="#icon-download"></use>
+          </svg>
+        </span>
+        <div>
+          <strong>Xuất JSON</strong>
+          <div class="small">Backup đầy đủ toàn bộ dữ liệu hiện có.</div>
+        </div>
+      </a>
+      <a class="action-tile" href="/settings/export/csv">
+        <span class="icon-chip">
+          <svg class="app-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <use href="#icon-table"></use>
+          </svg>
+        </span>
+        <div>
+          <strong>Xuất CSV</strong>
+          <div class="small">Lấy riêng danh sách giao dịch để mở bằng sheet.</div>
+        </div>
+      </a>
+    </div>
+  </section>
+
+  <section class="form-panel">
+    <div class="section-heading">
+      <div>
+        <p class="label-caps">Khôi phục dữ liệu</p>
+        <h2 class="section-title">Nhập lại từ JSON</h2>
+      </div>
+    </div>
+    <form action="/settings/import/json" method="post" enctype="multipart/form-data" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div>
+        <label class="form-label">Chọn file JSON export</label>
+        <input class="form-control" type="file" name="file" accept="application/json" required>
+      </div>
+      <button class="btn btn-primary w-100" type="submit">Kiểm tra file import</button>
+    </form>
+  </section>
+{% endblock %}
+
+{% block scripts %}
+  <script>
+    function urlBase64ToUint8Array(base64String) {
+      const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+      const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+      const rawData = atob(base64);
+      return Uint8Array.from([...rawData].map((char) => char.charCodeAt(0)));
+    }
+
+    const pushStatus = document.getElementById("push-status");
+    const savePushButton = document.getElementById("save-push-settings");
+    const reminderTimeInput = document.getElementById("reminder-time");
+    const reminderEnabledInput = document.getElementById("reminder-enabled");
+    const pushConfig = {
+      csrfToken: {{ csrf_token | tojson }},
+      vapidPublicKey: {{ reminder_summary.vapid_public_key | tojson }},
+      defaultReminderTime: {{ reminder_summary.default_reminder_time | tojson }},
+    };
+
+    async function getRegistration() {
+      if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+        throw new Error("Thiết bị hoặc browser này chưa hỗ trợ Web Push.");
+      }
+      return navigator.serviceWorker.ready;
+    }
+
+    async function getOrCreateSubscription() {
+      const registration = await getRegistration();
+      let subscription = await registration.pushManager.getSubscription();
+      if (subscription) {
+        return subscription;
+      }
+
+      if (!pushConfig.vapidPublicKey) {
+        throw new Error("Server chưa cấu hình VAPID public key nên chưa thể subscribe thiết bị mới.");
+      }
+
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") {
+        throw new Error("Bạn chưa cấp quyền notification cho app.");
+      }
+
+      return registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(pushConfig.vapidPublicKey),
+      });
+    }
+
+    async function saveSubscription() {
+      savePushButton.disabled = true;
+      pushStatus.textContent = "Đang lưu cài đặt notification cho thiết bị này...";
+
+      try {
+        const subscription = await getOrCreateSubscription();
+        const subscriptionJson = subscription.toJSON();
+        const body = {
+          endpoint: subscriptionJson.endpoint,
+          p256dh: subscriptionJson.keys.p256dh,
+          auth: subscriptionJson.keys.auth,
+          enabled: reminderEnabledInput.checked,
+          reminder_time: reminderTimeInput.value || pushConfig.defaultReminderTime,
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Ho_Chi_Minh",
+        };
+
+        const response = await fetch("/settings/subscriptions", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRF-Token": pushConfig.csrfToken,
+          },
+          body: JSON.stringify(body),
+        });
+
+        if (!response.ok) {
+          let message = "Không lưu được subscription.";
+          try {
+            const errorPayload = await response.json();
+            message = errorPayload.message || message;
+          } catch (_) {}
+          throw new Error(message);
+        }
+
+        const payload = await response.json();
+        pushStatus.textContent = `Đã lưu thành công. Reminder ${payload.enabled ? "bật" : "tắt"} lúc ${payload.reminder_time}.`;
+      } catch (error) {
+        pushStatus.textContent = error.message || "Có lỗi khi cấu hình notification.";
+      } finally {
+        savePushButton.disabled = false;
+      }
+    }
+
+    savePushButton?.addEventListener("click", saveSubscription);
+  </script>
+{% endblock %}

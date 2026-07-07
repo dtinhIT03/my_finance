@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+
+{% block title %}Ăn uống{% endblock %}
+{% block page_title %}Module ăn uống{% endblock %}
+{% block page_subtitle %}Nhìn nhanh lunch, trà đá và ngân sách ăn còn lại mỗi ngày của {{ selected_month|month_label }}.{% endblock %}
+
+{% block content %}
+  {% if food %}
+    <section class="row g-3 mt-1">
+      <div class="col-6">
+        <article class="metric-card">
+          <p>Ngân sách ăn tháng</p>
+          <strong>{{ food.food_parent.item.planned_amount|currency }}</strong>
+        </article>
+      </div>
+      <div class="col-6">
+        <article class="metric-card">
+          <p>Còn lại</p>
+          <strong>{{ food.food_parent.remaining_amount|currency }}</strong>
+        </article>
+      </div>
+      <div class="col-6">
+        <article class="metric-card">
+          <p>TB/ngày</p>
+          <strong>{{ food.daily_food_budget|currency }}</strong>
+        </article>
+      </div>
+      <div class="col-6">
+        <article class="metric-card">
+          <p>Còn lại mỗi ngày</p>
+          <strong>{{ food.remaining_daily_food_budget|currency }}</strong>
+        </article>
+      </div>
+    </section>
+
+    <section class="feature-card mt-3">
+      <div class="mini-row">
+        <span>Giá ăn trưa trung bình</span>
+        <strong>{{ food.average_lunch_price|currency }}</strong>
+      </div>
+      <div class="mini-row">
+        <span>Ước tính ăn trưa cả tháng</span>
+        <strong>{{ food.monthly_lunch_estimate|currency }}</strong>
+      </div>
+      <div class="mini-row">
+        <span>Ước tính trà đá cả tháng</span>
+        <strong>{{ food.monthly_tea_estimate|currency }}</strong>
+      </div>
+    </section>
+
+    <section class="feature-card mt-3">
+      <h2 class="h5">Phân rã mục con</h2>
+      {% for child in food.food_parent.children %}
+        <div class="mini-row">
+          <div>
+            <strong>{{ child.item.name }}</strong>
+            <div class="small text-muted">{{ child.actual_amount|currency }} / {{ child.item.planned_amount|currency }}</div>
+          </div>
+          <div class="{% if child.remaining_amount < 0 %}text-danger{% else %}text-success{% endif %}">
+            {{ child.remaining_amount|currency }}
+          </div>
+        </div>
+      {% endfor %}
+    </section>
+
+    {% if food.warnings %}
+      <section class="feature-card mt-3">
+        <h2 class="h5">Cảnh báo</h2>
+        {% for level, message in food.warnings %}
+          <div class="alert alert-{{ level }} mb-2">{{ message }}</div>
+        {% endfor %}
+      </section>
+    {% endif %}
+  {% else %}
+    <section class="feature-card mt-2">
+      <p class="mb-0">Tháng này chưa có module ăn uống.</p>
+    </section>
+  {% endif %}
+{% endblock %}

@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% from "components/budget_tree.html" import render_budget_item %}
+
+{% block title %}Chi tiết ngân sách{% endblock %}
+{% block page_kicker %}{{ summary.budget_month.month }}{% endblock %}
+{% block page_title %}{{ summary.budget_month.month|month_label }}{% endblock %}
+{% block page_subtitle %}Chỉnh phân bổ, đọc rollup cha-con và xử lý khoản định kỳ của tháng ngay trên cùng một nhịp giao diện.{% endblock %}
+
+{% block content %}
+  <section class="hero-card">
+    <p class="label-caps">Tổng thu nhập dự kiến</p>
+    <div class="hero-amount">{{ summary.budget_month.planned_income|currency }}</div>
+    <p class="hero-support">Phân bổ gốc {{ summary.total_top_level_allocation|currency }} · Chi tiêu kế hoạch {{ summary.total_planned_expense|currency }}</p>
+    {% if summary.unallocated_income != 0 %}
+      <div class="note-banner mt-3">
+        {% if summary.unallocated_income > 0 %}
+          Chưa phân bổ: {{ summary.unallocated_income|currency }}
+        {% else %}
+          Đang phân bổ quá tay: {{ summary.unallocated_income|currency }}
+        {% endif %}
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="metric-grid">
+    <article class="metric-card">
+      <p>Chưa phân bổ</p>
+      <strong class="{% if summary.unallocated_income < 0 %}amount-negative{% else %}amount-positive{% endif %}">
+        {{ summary.unallocated_income|currency }}
+      </strong>
+    </article>
+    <article class="metric-card">
+      <p>Chi thực tế</p>
+      <strong>{{ summary.total_actual_expense|currency }}</strong>
+    </article>
+    <article class="metric-card">
+      <p>Ngân sách biến đổi</p>
+      <strong>{{ summary.total_variable_budget|currency }}</strong>
+    </article>
+    <article class="metric-card">
+      <p>Biến đổi đã dùng</p>
+      <strong>{{ summary.total_variable_actual|currency }}</strong>
+    </article>
+  </section>
+
+  <section class="feature-card">
+    <div class="section-heading">
+      <div>
+        <p class="label-caps">Cấu trúc ngân sách</p>
+        <h2 class="section-title">Các hạng mục chính</h2>
+      </div>
+    </div>
+    <div class="budget-tree">
+      {% for node in summary.top_level_items %}
+        {{ render_budget_item(node, summary.budget_month.month, csrf_token) }}
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="feature-card">
+    <div class="section-heading">
+      <div>
+        <p class="label-caps">Chi phí định kỳ</p>
+        <h2 class="section-title">Những khoản đang lặp lại</h2>
+      </div>
+    </div>
+    {% if occurrences %}
+      <div class="recurring-list">
+        {% for occurrence in occurrences %}
+          <article class="recurring-card">
+            <div class="recurring-card-row">
+              <div>
+                <strong>{{ occurrence.recurring_expense.name }}</strong>
+                <div class="small">{{ occurrence.recurring_expense.budget_item_code }}</div>
+              </div>
+              <span class="status-pill {% if occurrence.status.value == 'PAID' %}is-paid{% elif occurrence.status.value == 'SKIPPED' %}is-skipped{% else %}is-pending{% endif %}">
+                {{ occurrence.status.value }}
+              </span>
+            </div>
+            <div class="split-row mt-3 mb-3">
+              <div>
+                <p class="label-caps mb-1">Số tiền</p>
+                <strong>{{ occurrence.amount|currency }}</strong>
+              </div>
+            </div>
+            <form action="/budgets/{{ summary.budget_month.month }}/occurrences/{{ occurrence.id }}" method="post" class="form-grid">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <div class="form-grid two">
+                <input class="form-control" type="number" name="amount" min="1" value="{{ occurrence.amount }}">
+                <select class="form-select" name="status">
+                  <option value="PENDING" {% if occurrence.status.value == 'PENDING' %}selected{% endif %}>PENDING</option>
+                  <option value="PAID" {% if occurrence.status.value == 'PAID' %}selected{% endif %}>PAID</option>
+                  <option value="SKIPPED" {% if occurrence.status.value == 'SKIPPED' %}selected{% endif %}>SKIPPED</option>
+                </select>
+              </div>
+              <button class="btn btn-outline-dark" type="submit">Cập nhật khoản này</button>
+            </form>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-card">
+        <p>Chưa có khoản định kỳ.</p>
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="form-panel">
+    <div class="section-heading">
+      <div>
+        <p class="label-caps">Thêm hạng mục</p>
+        <h2 class="section-title">Bổ sung budget item</h2>
+      </div>
+    </div>
+    <form action="/budgets/{{ summary.budget_month.month }}/items" method="post" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div>
+        <label class="form-label">Tên</label>
+        <input class="form-control" name="name" required>
+      </div>
+      <div class="form-grid two">
+        <div>
+          <label class="form-label">Số tiền</label>
+          <input class="form-control" type="number" name="planned_amount" min="0" required>
+        </div>
+        <div>
+          <label class="form-label">Loại</label>
+          <select class="form-select" name="kind">
+            {% for kind in budget_item_kinds %}
+              <option value="{{ kind }}">{{ kind }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="form-label">Mục cha</label>
+        <select class="form-select" name="parent_id">
+          <option value="">Không có</option>
+          {% for node in summary.top_level_items %}
+            <option value="{{ node.item.id }}">{{ node.item.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="form-label">Code tùy chọn</label>
+        <input class="form-control" name="code" placeholder="de_trong_de_app_tu_slug">
+      </div>
+      <button class="btn btn-primary w-100" type="submit">Thêm item</button>
+    </form>
+  </section>
+{% endblock %}

@@ -1,0 +1,41 @@
+{% macro render_budget_item(node, month, csrf_token, depth=0) %}
+  {% set progress = ((node.actual_amount / node.item.planned_amount) * 100) if node.item.planned_amount else 0 %}
+  <article class="budget-item-card {% if depth > 0 %}budget-item-child{% endif %}">
+    <div class="budget-summary-row">
+      <div>
+        <h3 class="row-title mb-1">{{ node.item.name }}</h3>
+        <p class="row-subtitle mb-2">{{ node.item.kind.value }} · Đã dùng {{ node.actual_amount|currency }}</p>
+        <p class="mb-0 fw-semibold {% if node.remaining_amount < 0 %}amount-negative{% else %}amount-positive{% endif %}">
+          Còn lại {{ node.remaining_amount|currency }}
+        </p>
+      </div>
+      <div class="row-amount">
+        <p class="label-caps mb-1">Kế hoạch</p>
+        <strong>{{ node.item.planned_amount|currency }}</strong>
+      </div>
+    </div>
+
+    <div class="budget-progress">
+      <div class="progress-rail">
+        <div
+          class="progress-fill {% if node.remaining_amount < 0 %}progress-fill--danger{% elif progress > 80 %}progress-fill--warning{% endif %}"
+          style="width: {{ 100 if progress > 100 else progress }}%"
+        ></div>
+      </div>
+    </div>
+
+    <form action="/budgets/{{ month }}/items/{{ node.item.id }}" method="post" class="budget-inline-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input class="form-control" type="number" name="planned_amount" value="{{ node.item.planned_amount }}" min="0">
+      <button class="btn btn-outline-dark" type="submit">Lưu</button>
+    </form>
+
+    {% if node.children %}
+      <div class="budget-children">
+        {% for child in node.children %}
+          {{ render_budget_item(child, month, csrf_token, depth + 1) }}
+        {% endfor %}
+      </div>
+    {% endif %}
+  </article>
+{% endmacro %}

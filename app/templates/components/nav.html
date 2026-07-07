@@ -1,0 +1,32 @@
+<nav class="bottom-nav" aria-label="Điều hướng chính">
+  <a href="/" class="nav-item {% if active_path == '/' %}active{% endif %}">
+    <svg class="app-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <use href="#icon-home"></use>
+    </svg>
+    <span>Trang chủ</span>
+  </a>
+  <a href="/budgets" class="nav-item {% if active_path.startswith('/budgets') %}active{% endif %}">
+    <svg class="app-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <use href="#icon-wallet"></use>
+    </svg>
+    <span>Ngân sách</span>
+  </a>
+  <a href="/transactions" class="nav-item {% if active_path.startswith('/transactions') %}active{% endif %}">
+    <svg class="app-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <use href="#icon-receipt"></use>
+    </svg>
+    <span>Giao dịch</span>
+  </a>
+  <a href="/reports" class="nav-item {% if active_path.startswith('/reports') %}active{% endif %}">
+    <svg class="app-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <use href="#icon-chart"></use>
+    </svg>
+    <span>Báo cáo</span>
+  </a>
+  <a href="/settings" class="nav-item {% if active_path.startswith('/settings') %}active{% endif %}">
+    <svg class="app-icon" viewBox="0 0 24 24" aria-hidden="true">
+      <use href="#icon-settings"></use>
+    </svg>
+    <span>Cài đặt</span>
+  </a>
+</nav>

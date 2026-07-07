@@ -1,0 +1,227 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard{% endblock %}
+{% block page_kicker %}{{ selected_month|month_label }}{% endblock %}
+{% block page_title %}Hôm nay thế nào?{% endblock %}
+{% block page_subtitle %}Một góc nhìn ấm, rõ và đủ nhanh để bạn biết tháng này đang đi đúng nhịp hay chưa.{% endblock %}
+
+{% block content %}
+  <section class="hero-card">
+    <p class="label-caps">Còn lại để chi tiêu</p>
+    <div class="hero-amount">{{ dashboard.spending_budget_remaining|currency }}</div>
+    <p class="hero-support">
+      Thu nhập khả dụng {{ dashboard.available_cash|currency }} · Dòng tiền ra {{ dashboard.cash_outflow|currency }}
+    </p>
+  </section>
+
+  {% if budget_months %}
+    <section class="pill-row" aria-label="Chọn tháng">
+      {% for budget_month in budget_months %}
+        <a class="month-pill {% if budget_month.month == selected_month %}active{% endif %}" href="/?month={{ budget_month.month }}">
+          {{ budget_month.month|month_label }}
+        </a>
+      {% endfor %}
+    </section>
+  {% endif %}
+
+  {% set spend_progress = ((dashboard.summary.total_actual_expense / dashboard.summary.total_planned_expense) * 100) if dashboard.summary.total_planned_expense else 0 %}
+
+  <section class="feature-card">
+    <div class="section-heading">
+      <div>
+        <p class="label-caps">Kế hoạch chi tiêu tháng</p>
+        <h2 class="section-title">Bám sát kế hoạch</h2>
+      </div>
+      <div class="row-amount">
+        <div class="label-caps">Tổng</div>
+        <strong>{{ dashboard.summary.total_planned_expense|currency }}</strong>
+      </div>
+    </div>
+    <div class="split-row mb-3">
+      <div>
+        <p class="label-caps mb-2">Đã chi</p>
+        <strong class="metric-value">{{ dashboard.summary.total_actual_expense|currency }}</strong>
+      </div>
+      <div class="text-end">
+        <p class="label-caps mb-2">Còn lại</p>
+        <strong class="{% if dashboard.spending_budget_remaining < 0 %}amount-negative{% else %}amount-positive{% endif %}">
+          {{ dashboard.spending_budget_remaining|currency }}
+        </strong>
+      </div>
+    </div>
+    <div class="progress-rail">
+      <div
+        class="progress-fill {% if dashboard.spending_budget_remaining < 0 %}progress-fill--danger{% elif spend_progress > 80 %}progress-fill--warning{% endif %}"
+        style="width: {{ 100 if spend_progress > 100 else spend_progress }}%"
+      ></div>
+    </div>
+    <p class="hero-support mb-0">
+      {% if dashboard.spending_budget_remaining < 0 %}
+        Bạn đang vượt khung chi tiêu. Nên siết lại các khoản biến đổi trong vài ngày tới.
+      {% elif spend_progress > 80 %}
+        Tháng này đã đi khá xa. Giữ nhịp và ưu tiên các khoản thật cần thiết.
+      {% else %}
+        Bạn vẫn đang trong vùng an toàn. Khoảng trống hiện tại đủ để chi có chủ đích hơn.
+      {% endif %}
+    </p>
+  </section>
+
+  <section class="feature-card">
+    <div class="section-heading">
+      <div>
+        <p class="label-caps">Check-in hôm nay</p>
+        {% if dashboard.today_status.state == 'RECORDED' %}
+          <h2 class="section-title">{{ dashboard.today_status.total_amount|currency }}</h2>
+          <p class="page-subtitle mb-0">Đã ghi {{ dashboard.today_status.count }} giao dịch thủ công trong ngày.</p>
+        {% elif dashboard.today_status.state == 'NO_SPEND' %}
+          <h2 class="section-title">Hôm nay không chi</h2>
+          <p class="page-subtitle mb-0">Bạn đã xác nhận ngày hôm nay không có khoản nào cần ghi nhận.</p>
+        {% else %}
+          <h2 class="section-title">Chưa check-in</h2>
+          <p class="page-subtitle mb-0">Nếu hôm nay có khoản nào phát sinh, giờ là lúc ghi lại cho gọn.</p>
+        {% endif %}
+      </div>
+      <a href="/transactions/new?month={{ selected_month }}" class="btn btn-primary btn-sm">Thêm giao dịch</a>
+    </div>
+    {% if dashboard.today_status.state == 'MISSING' %}
+      <form action="/settings/checkins/no-spend" method="post" class="mt-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="checkin_date" value="{{ today.isoformat() }}">
+        <button class="btn btn-outline-dark btn-sm" type="submit">Hôm nay không chi</button>
+      </form>
+    {% endif %}
+    <div class="notice-card mt-3">
+      {% if reminder_summary.enabled_count > 0 %}
+        Reminder đang bật trên {{ reminder_summary.enabled_count }} thiết bị.
+      {% else %}
+        Reminder đang tắt. Bạn có thể bật ở mục Cài đặt để tạo nhịp check-in đều hơn.
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="metric-grid">
+    <article class="metric-card">
+      <p>Thu nhập thực tế</p>
+      <strong>{{ dashboard.actual_income|currency }}</strong>
+    </article>
+    <article class="metric-card">
+      <p>Chi tiêu sinh hoạt</p>
+      <strong>{{ dashboard.living_spending|currency }}</strong>
+    </article>
+    <article class="metric-card">
+      <p>Đã chuyển tiết kiệm</p>
+      <strong>{{ dashboard.saving_contribution|currency }}</strong>
+    </article>
+    <article class="metric-card">
+      <p>Đã trả nợ</p>
+      <strong>{{ dashboard.debt_paid|currency }}</strong>
+    </article>
+  </section>
+
+  <section class="feature-card">
+    <div class="section-heading">
+      <div>
+        <p class="label-caps">Sức khỏe ngân sách biến đổi</p>
+        <h2 class="section-title status-{{ dashboard.health.status|lower }}">{{ dashboard.health.status }}</h2>
+        <p class="page-subtitle mb-0">
+          Thực tế {{ dashboard.health.actual_variable_spending|currency }} / kỳ vọng {{ dashboard.health.expected_variable_spending|currency }}
+        </p>
+      </div>
+      <div class="row-amount">
+        <div class="label-caps">Tỷ lệ lệch</div>
+        <strong class="{% if dashboard.health.over_rate > 0 %}amount-negative{% else %}amount-positive{% endif %}">
+          {{ (dashboard.health.over_rate * 100)|round(1) }}%
+        </strong>
+      </div>
+    </div>
+  </section>
+
+  <section class="feature-card">
+    <div class="section-heading">
+      <div>
+        <p class="label-caps">Top-level budget</p>
+        <h2 class="section-title">Phân bổ {{ dashboard.summary.total_top_level_allocation|currency }}</h2>
+      </div>
+      <div class="row-amount">
+        <div class="label-caps">Chưa phân bổ</div>
+        <strong class="{% if dashboard.summary.unallocated_income < 0 %}amount-negative{% else %}amount-positive{% endif %}">
+          {{ dashboard.summary.unallocated_income|currency }}
+        </strong>
+      </div>
+    </div>
+    <div class="list-stack">
+      {% for node in dashboard.summary.top_level_items %}
+        {% set node_progress = ((node.actual_amount / node.item.planned_amount) * 100) if node.item.planned_amount else 0 %}
+        <div class="list-row">
+          <div class="w-100">
+            <div class="budget-summary-row">
+              <div>
+                <div class="row-title">{{ node.item.name }}</div>
+                <div class="row-subtitle">{{ node.actual_amount|currency }} / {{ node.item.planned_amount|currency }}</div>
+              </div>
+              <div class="row-amount {% if node.remaining_amount < 0 %}amount-negative{% else %}amount-positive{% endif %}">
+                {{ node.remaining_amount|currency }}
+              </div>
+            </div>
+            <div class="progress-rail mt-3">
+              <div
+                class="progress-fill {% if node.remaining_amount < 0 %}progress-fill--danger{% elif node_progress > 80 %}progress-fill--warning{% endif %}"
+                style="width: {{ 100 if node_progress > 100 else node_progress }}%"
+              ></div>
+            </div>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="feature-card">
+    <div class="section-heading">
+      <div>
+        <p class="label-caps">Giao dịch gần đây</p>
+        <h2 class="section-title">Nhịp chi tiêu mới nhất</h2>
+      </div>
+      <a class="section-link" href="/transactions{% if selected_month %}?month={{ selected_month }}{% endif %}">Xem tất cả</a>
+    </div>
+    <div class="list-stack">
+      {% if recent_transactions %}
+        {% for transaction in recent_transactions %}
+          {% set is_income = transaction.transaction_type.value == 'INCOME' %}
+          <article class="transaction-card">
+            <div class="transaction-icon">{{ transaction.budget_item.name[:1] }}</div>
+            <div class="transaction-content">
+              <strong>{{ transaction.budget_item.name }}</strong>
+              <div class="row-subtitle">
+                {{ transaction.transaction_date|date_vi }} · {{ transaction.payment_method.value }}
+              </div>
+              {% if transaction.note %}
+                <div class="small">{{ transaction.note }}</div>
+              {% endif %}
+            </div>
+            <div class="row-amount {% if is_income %}amount-positive{% else %}amount-negative{% endif %}">
+              {% if is_income %}+{% else %}-{% endif %}{{ transaction.amount|currency }}
+            </div>
+          </article>
+        {% endfor %}
+      {% else %}
+        <div class="empty-card">
+          <p>Tháng này chưa có giao dịch nào.</p>
+          <a class="btn btn-primary" href="/transactions/new?month={{ selected_month }}">Ghi giao dịch đầu tiên</a>
+        </div>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="shortcut-grid">
+    <a class="shortcut-card" href="/food">
+      <p class="label-caps">Module thêm</p>
+      <h2 class="section-title">Ăn uống</h2>
+      <p class="page-subtitle mb-0">Xem riêng lunch, trà đá và mức còn lại theo ngày.</p>
+    </a>
+    <a class="shortcut-card" href="/funds">
+      <p class="label-caps">Module thêm</p>
+      <h2 class="section-title">Quỹ</h2>
+      <p class="page-subtitle mb-0">Theo dõi quỹ khẩn cấp và tích lũy dài hạn trong cùng tông UI.</p>
+    </a>
+  </section>
+{% endblock %}
