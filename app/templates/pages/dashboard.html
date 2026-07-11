@@ -6,6 +6,12 @@
 {% block page_subtitle %}Một góc nhìn ấm, rõ và đủ nhanh để bạn biết tháng này đang đi đúng nhịp hay chưa.{% endblock %}
 
 {% block content %}
+  {% set payment_method_labels = {
+    'CASH': 'Tiền mặt',
+    'BANK_TRANSFER': 'Chuyển khoản',
+    'E_WALLET': 'Ví điện tử',
+    'CARD': 'Thẻ'
+  } %}
   <section class="hero-card">
     <p class="label-caps">Còn lại để chi tiêu</p>
     <div class="hero-amount">{{ dashboard.spending_budget_remaining|currency }}</div>
@@ -121,8 +127,9 @@
   <section class="feature-card">
     <div class="section-heading">
       <div>
-        <p class="label-caps">Sức khỏe ngân sách biến đổi</p>
-        <h2 class="section-title status-{{ dashboard.health.status|lower }}">{{ dashboard.health.status }}</h2>
+        {% set health_label = {'GOOD': 'Ổn', 'WARNING': 'Cần để ý', 'BAD': 'Đang lệch'}.get(dashboard.health.status, dashboard.health.status) %}
+        <p class="label-caps">Chi linh hoạt</p>
+        <h2 class="section-title status-{{ dashboard.health.status|lower }}">{{ health_label }}</h2>
         <p class="page-subtitle mb-0">
           Thực tế {{ dashboard.health.actual_variable_spending|currency }} / kỳ vọng {{ dashboard.health.expected_variable_spending|currency }}
         </p>
@@ -139,7 +146,7 @@
   <section class="feature-card">
     <div class="section-heading">
       <div>
-        <p class="label-caps">Top-level budget</p>
+        <p class="label-caps">Phân bổ chính</p>
         <h2 class="section-title">Phân bổ {{ dashboard.summary.total_top_level_allocation|currency }}</h2>
       </div>
       <div class="row-amount">
@@ -192,7 +199,7 @@
             <div class="transaction-content">
               <strong>{{ transaction.budget_item.name }}</strong>
               <div class="row-subtitle">
-                {{ transaction.transaction_date|date_vi }} · {{ transaction.payment_method.value }}
+                {{ transaction.transaction_date|date_vi }} · {{ payment_method_labels.get(transaction.payment_method.value, transaction.payment_method.value) }}
               </div>
               {% if transaction.note %}
                 <div class="small">{{ transaction.note }}</div>
@@ -214,12 +221,12 @@
 
   <section class="shortcut-grid">
     <a class="shortcut-card" href="/food">
-      <p class="label-caps">Module thêm</p>
+      <p class="label-caps">Lối tắt</p>
       <h2 class="section-title">Ăn uống</h2>
       <p class="page-subtitle mb-0">Xem riêng lunch, trà đá và mức còn lại theo ngày.</p>
     </a>
     <a class="shortcut-card" href="/funds">
-      <p class="label-caps">Module thêm</p>
+      <p class="label-caps">Lối tắt</p>
       <h2 class="section-title">Quỹ</h2>
       <p class="page-subtitle mb-0">Theo dõi quỹ khẩn cấp và tích lũy dài hạn trong cùng tông UI.</p>
     </a>

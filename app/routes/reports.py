@@ -3,7 +3,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.orm import Session
 
 from app.db import get_db_session
-from app.routes.helpers import add_flash, build_context
+from app.routes.helpers import add_flash, build_context, current_user_id
 from app.services.budget_service import get_current_or_latest_month, list_budget_months
 from app.services.report_service import build_monthly_report
 from app.utils.time import local_today
@@ -19,8 +19,9 @@ def reports_page(
     month: str | None = Query(default=None),
     session: Session = Depends(get_db_session),
 ):
+    user_id = current_user_id(request)
     today = local_today()
-    latest = get_current_or_latest_month(session, today)
+    latest = get_current_or_latest_month(session, user_id, today)
     selected_month = month or (latest.month if latest else None)
     if selected_month is None:
         add_flash(request, "warning", "Bạn cần tạo tháng ngân sách trước.")
@@ -31,8 +32,8 @@ def reports_page(
         build_context(
             request,
             {
-                "report": build_monthly_report(session, selected_month),
-                "budget_months": list_budget_months(session),
+                "report": build_monthly_report(session, user_id, selected_month),
+                "budget_months": list_budget_months(session, user_id),
                 "selected_month": selected_month,
             },
         ),

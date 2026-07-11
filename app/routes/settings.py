@@ -12,7 +12,14 @@ from sqlalchemy.orm import Session
 from app.db import get_db_session
 from app.models import BudgetItem, BudgetMonth, DailyCheckIn, FundAccount, FundEntry, PushSubscription, RecurringExpense, RecurringOccurrence, Transaction
 from app.models.enums import DailyCheckInStatus
-from app.routes.helpers import add_flash, build_context, validate_csrf, validate_json_csrf, validate_same_origin
+from app.routes.helpers import (
+    add_flash,
+    build_context,
+    current_user_id,
+    validate_csrf,
+    validate_json_csrf,
+    validate_same_origin,
+)
 from app.schemas.reminder import DailyCheckInInput, PushSubscriptionInput, ReminderPreferenceInput
 from app.services.errors import ValidationError
 from app.services.reminder_service import (
@@ -32,7 +39,8 @@ router = APIRouter(prefix="/settings", tags=["settings"])
 
 @router.get("", response_class=HTMLResponse)
 def settings_page(request: Request, session: Session = Depends(get_db_session)):
-    reminder_summary = build_reminder_settings_summary(session)
+    user_id = current_user_id(request)
+    reminder_summary = build_reminder_settings_summary(session, user_id)
     return templates.TemplateResponse(
         request,
         "pages/settings.html",
@@ -53,10 +61,12 @@ def no_spend_checkin(
     checkin_date: str = Form(...),
     session: Session = Depends(get_db_session),
 ):
+    user_id = current_user_id(request)
     try:
         validate_csrf(request, csrf_token)
         record_no_spend_checkin(
             session,
+            user_id,
             DailyCheckInInput(
                 checkin_date=date.fromisoformat(checkin_date),
                 status=DailyCheckInStatus.NO_SPEND,
@@ -70,11 +80,12 @@ def no_spend_checkin(
 
 @router.post("/subscriptions")
 async def save_subscription(request: Request, session: Session = Depends(get_db_session)):
+    user_id = current_user_id(request)
     try:
         validate_same_origin(request)
         validate_json_csrf(request)
         payload = await request.json()
-        subscription = upsert_subscription(session, PushSubscriptionInput(**payload))
+        subscription = upsert_subscription(session, user_id, PushSubscriptionInput(**payload))
         return JSONResponse(
             {
                 "id": subscription.id,
@@ -90,11 +101,12 @@ async def save_subscription(request: Request, session: Session = Depends(get_db_
 
 @router.post("/subscriptions/preferences")
 async def save_subscription_preferences(request: Request, session: Session = Depends(get_db_session)):
+    user_id = current_user_id(request)
     try:
         validate_same_origin(request)
         validate_json_csrf(request)
         payload = await request.json()
-        subscription = update_subscription_preferences(session, ReminderPreferenceInput(**payload))
+        subscription = update_subscription_preferences(session, user_id, ReminderPreferenceInput(**payload))
         return JSONResponse(
             {
                 "id": subscription.id,
@@ -128,19 +140,51 @@ def run_reminders_now(
 
 
 @router.get("/export/json")
-def export_json(session: Session = Depends(get_db_session)):
+def export_json(request: Request, session: Session = Depends(get_db_session)):
+    user_id = current_user_id(request)
+    budget_month_ids = select(BudgetMonth.id).where(BudgetMonth.user_id == user_id)
     payload = {
         "schema_version": 1,
         "exported_at": local_now().isoformat(),
-        "budget_months": [_serialize_model(row) for row in session.scalars(select(BudgetMonth))],
-        "budget_items": [_serialize_model(row) for row in session.scalars(select(BudgetItem))],
-        "transactions": [_serialize_model(row) for row in session.scalars(select(Transaction))],
+        "budget_months": [
+            _serialize_model(row)
+            for row in session.scalars(select(BudgetMonth).where(BudgetMonth.user_id == user_id))
+        ],
+        "budget_items": [
+            _serialize_model(row)
+            for row in session.scalars(select(BudgetItem).where(BudgetItem.budget_month_id.in_(budget_month_ids)))
+        ],
+        "transactions": [
+            _serialize_model(row)
+            for row in session.scalars(
+                select(Transaction).join(BudgetMonth).where(BudgetMonth.user_id == user_id)
+            )
+        ],
         "recurring_expenses": [_serialize_model(row) for row in session.scalars(select(RecurringExpense))],
-        "recurring_occurrences": [_serialize_model(row) for row in session.scalars(select(RecurringOccurrence))],
-        "daily_checkins": [_serialize_model(row) for row in session.scalars(select(DailyCheckIn))],
+        "recurring_occurrences": [
+            _serialize_model(row)
+            for row in session.scalars(
+                select(RecurringOccurrence).join(BudgetMonth).where(BudgetMonth.user_id == user_id)
+            )
+        ],
+        "daily_checkins": [
+            _serialize_model(row)
+            for row in session.scalars(select(DailyCheckIn).where(DailyCheckIn.user_id == user_id))
+        ],
         "fund_accounts": [_serialize_model(row) for row in session.scalars(select(FundAccount))],
-        "fund_entries": [_serialize_model(row) for row in session.scalars(select(FundEntry))],
-        "push_subscriptions": [_serialize_model(row) for row in session.scalars(select(PushSubscription))],
+        "fund_entries": [
+            _serialize_model(row)
+            for row in session.scalars(
+                select(FundEntry)
+                .join(Transaction, FundEntry.transaction_id == Transaction.id)
+                .join(BudgetMonth, Transaction.budget_month_id == BudgetMonth.id)
+                .where(BudgetMonth.user_id == user_id)
+            )
+        ],
+        "push_subscriptions": [
+            _serialize_model(row)
+            for row in session.scalars(select(PushSubscription).where(PushSubscription.user_id == user_id))
+        ],
     }
     content = json.dumps(payload, ensure_ascii=False, default=str, indent=2)
     return StreamingResponse(
@@ -151,11 +195,12 @@ def export_json(session: Session = Depends(get_db_session)):
 
 
 @router.get("/export/csv")
-def export_csv(session: Session = Depends(get_db_session)):
+def export_csv(request: Request, session: Session = Depends(get_db_session)):
+    user_id = current_user_id(request)
     output = io.StringIO()
     writer = csv.writer(output)
     writer.writerow(["id", "month", "date", "type", "category", "amount", "payment_method", "source", "note"])
-    for transaction in list_transactions(session):
+    for transaction in list_transactions(session, user_id):
         writer.writerow(
             [
                 transaction.id,
@@ -183,6 +228,7 @@ async def import_json(
     file: UploadFile = File(...),
     session: Session = Depends(get_db_session),
 ):
+    user_id = current_user_id(request)
     try:
         validate_csrf(request, csrf_token)
         raw = await file.read()
@@ -190,7 +236,9 @@ async def import_json(
         months = payload.get("budget_months", [])
         if not isinstance(months, list):
             raise ValidationError("File import không hợp lệ.")
-        existing_months = {row.month for row in session.scalars(select(BudgetMonth))}
+        existing_months = {
+            row.month for row in session.scalars(select(BudgetMonth).where(BudgetMonth.user_id == user_id))
+        }
         incoming_months = {row["month"] for row in months}
         if existing_months.intersection(incoming_months):
             raise ValidationError("Import bị chặn vì phát hiện tháng bị trùng.")

@@ -7,9 +7,9 @@ from app.services.budget_service import summarize_budget_month
 from app.services.transaction_service import list_transactions
 
 
-def build_monthly_report(session: Session, month: str) -> dict:
-    summary = summarize_budget_month(session, month)
-    transactions = list_transactions(session, month=month)
+def build_monthly_report(session: Session, user_id: int, month: str) -> dict:
+    summary = summarize_budget_month(session, user_id, month)
+    transactions = list_transactions(session, user_id, month=month)
     top_level_spend = []
     for item in summary.top_level_items:
         top_level_spend.append(

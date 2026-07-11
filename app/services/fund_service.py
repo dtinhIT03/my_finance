@@ -1,26 +1,32 @@
 import math
 from datetime import date
 
-from sqlalchemy import func, select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
-from app.models import FundAccount, FundEntry
+from app.models import BudgetMonth, FundAccount, FundEntry, Transaction
 from app.models.enums import FundAccountCode
 
 
-def build_funds_dashboard(session: Session, month: str) -> dict:
-    accounts = list(
-        session.scalars(select(FundAccount).options(selectinload(FundAccount.entries)).order_by(FundAccount.id))
-    )
+def build_funds_dashboard(session: Session, user_id: int, month: str) -> dict:
+    accounts = list(session.scalars(select(FundAccount).order_by(FundAccount.id)))
     month_start = date.fromisoformat(f"{month}-01")
     month_prefix = month[:7]
 
     rows = []
     for account in accounts:
-        contribution_this_month = sum(
-            entry.amount for entry in account.entries if entry.entry_date.strftime("%Y-%m") == month_prefix
+        entries = list(
+            session.scalars(
+                select(FundEntry)
+                .join(Transaction, FundEntry.transaction_id == Transaction.id)
+                .join(BudgetMonth, Transaction.budget_month_id == BudgetMonth.id)
+                .where(FundEntry.fund_account_id == account.id, BudgetMonth.user_id == user_id)
+            )
         )
-        current_balance = account.opening_balance + sum(entry.amount for entry in account.entries)
+        contribution_this_month = sum(
+            entry.amount for entry in entries if entry.entry_date.strftime("%Y-%m") == month_prefix
+        )
+        current_balance = account.opening_balance + sum(entry.amount for entry in entries)
         minimum_remaining = max(account.minimum_target - current_balance, 0)
         better_remaining = max(account.better_target - current_balance, 0)
 

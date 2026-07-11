@@ -4,13 +4,13 @@ from datetime import date
 from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
-from app.models import BudgetItem, DailyCheckIn, Transaction
+from app.models import BudgetItem, BudgetMonth, DailyCheckIn, Transaction
 from app.models.enums import BudgetItemKind, DailyCheckInStatus, TransactionSource, TransactionType
 from app.services.budget_service import BudgetMonthSummary, summarize_budget_month
 
 
-def build_dashboard(session: Session, month: str, today: date) -> dict:
-    summary = summarize_budget_month(session, month)
+def build_dashboard(session: Session, user_id: int, month: str, today: date) -> dict:
+    summary = summarize_budget_month(session, user_id, month)
     actual_income = summary.budget_month.planned_income + summary.totals_by_type.get(TransactionType.INCOME, 0)
     living_spending = summary.totals_by_type.get(TransactionType.EXPENSE, 0)
     saving_contribution = summary.totals_by_type.get(TransactionType.SAVING_TRANSFER, 0)
@@ -29,7 +29,7 @@ def build_dashboard(session: Session, month: str, today: date) -> dict:
         "available_cash": available_cash,
         "spending_budget_remaining": summary.total_planned_expense - living_spending,
         "health": health,
-        "today_status": build_today_status(session, summary.budget_month.id, today),
+        "today_status": build_today_status(session, user_id, summary.budget_month.id, today),
         "fixed_items": [item for item in summary.top_level_items if item.item.kind == BudgetItemKind.FIXED],
         "saving_items": [
             item for item in summary.top_level_items if item.item.kind == BudgetItemKind.SAVING
@@ -61,7 +61,7 @@ def build_variable_health(summary: BudgetMonthSummary, today: date) -> dict:
     }
 
 
-def build_today_status(session: Session, budget_month_id: int, today: date) -> dict:
+def build_today_status(session: Session, user_id: int, budget_month_id: int, today: date) -> dict:
     manual_transactions = list(
         session.scalars(
             select(Transaction)
@@ -74,7 +74,9 @@ def build_today_status(session: Session, budget_month_id: int, today: date) -> d
             .order_by(Transaction.created_at.desc())
         )
     )
-    no_spend = session.scalar(select(DailyCheckIn).where(DailyCheckIn.checkin_date == today))
+    no_spend = session.scalar(
+        select(DailyCheckIn).where(DailyCheckIn.user_id == user_id, DailyCheckIn.checkin_date == today)
+    )
 
     if manual_transactions:
         total = sum(transaction.amount for transaction in manual_transactions)

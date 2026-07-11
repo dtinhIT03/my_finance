@@ -20,10 +20,11 @@ from app.services.transaction_service import create_transaction
 from app.utils.time import utc_now
 
 
-def test_lunch_rollup_updates_parent_and_not_double_count(db_session):
+def test_lunch_rollup_updates_parent_and_not_double_count(db_session, test_user):
     seed_reference_data(db_session)
     create_budget_month(
         db_session,
+        test_user.id,
         BudgetMonthCreateInput(
             month="2026-07",
             planned_income=14_500_000,
@@ -36,6 +37,7 @@ def test_lunch_rollup_updates_parent_and_not_double_count(db_session):
 
     create_transaction(
         db_session,
+        test_user.id,
         TransactionInput(
             budget_item_id=lunch_item.id,
             transaction_date=date(2026, 7, 6),
@@ -44,7 +46,7 @@ def test_lunch_rollup_updates_parent_and_not_double_count(db_session):
         ),
     )
 
-    summary = summarize_budget_month(db_session, "2026-07")
+    summary = summarize_budget_month(db_session, test_user.id, "2026-07")
     lunch_summary = next(
         child
         for node in summary.top_level_items
@@ -59,10 +61,11 @@ def test_lunch_rollup_updates_parent_and_not_double_count(db_session):
     assert summary.totals_by_type[TransactionType.EXPENSE] == 45_000
 
 
-def test_saving_transfer_does_not_change_living_spending(db_session):
+def test_saving_transfer_does_not_change_living_spending(db_session, test_user):
     seed_reference_data(db_session)
     create_budget_month(
         db_session,
+        test_user.id,
         BudgetMonthCreateInput(
             month="2026-07",
             planned_income=14_500_000,
@@ -74,6 +77,7 @@ def test_saving_transfer_does_not_change_living_spending(db_session):
 
     create_transaction(
         db_session,
+        test_user.id,
         TransactionInput(
             budget_item_id=saving_item.id,
             transaction_date=date(2026, 7, 6),
@@ -82,7 +86,7 @@ def test_saving_transfer_does_not_change_living_spending(db_session):
         ),
     )
 
-    summary = summarize_budget_month(db_session, "2026-07")
+    summary = summarize_budget_month(db_session, test_user.id, "2026-07")
     assert summary.totals_by_type[TransactionType.SAVING_TRANSFER] == 3_000_000
     assert summary.totals_by_type.get(TransactionType.EXPENSE, 0) == 0
 
@@ -109,8 +113,9 @@ def test_daily_reminder_ignores_recurring_and_allows_one_send(db_session):
     assert already_sent is False
 
 
-def test_budget_health_ignores_fixed_budget_spike(db_session):
+def test_budget_health_ignores_fixed_budget_spike(db_session, test_user):
     month = BudgetMonth(
+        user_id=test_user.id,
         month="2026-07",
         planned_income=10_000_000,
         template_type=TemplateType.CUSTOM,
@@ -139,16 +144,17 @@ def test_budget_health_ignores_fixed_budget_spike(db_session):
         ]
     )
     db_session.commit()
-    summary = summarize_budget_month(db_session, "2026-07")
+    summary = summarize_budget_month(db_session, test_user.id, "2026-07")
     health = build_variable_health(summary, date(2026, 7, 1))
     assert health["actual_variable_spending"] == 0
     assert health["status"] == "GOOD"
 
 
-def test_process_due_reminders_sends_when_today_only_has_recurring_transactions(db_session):
+def test_process_due_reminders_sends_when_today_only_has_recurring_transactions(db_session, test_user):
     seed_reference_data(db_session)
     create_budget_month(
         db_session,
+        test_user.id,
         BudgetMonthCreateInput(
             month="2026-07",
             planned_income=14_500_000,
@@ -160,6 +166,7 @@ def test_process_due_reminders_sends_when_today_only_has_recurring_transactions(
 
     create_transaction(
         db_session,
+        test_user.id,
         TransactionInput(
             budget_item_id=lunch_item.id,
             transaction_date=date(2026, 7, 6),
@@ -169,6 +176,7 @@ def test_process_due_reminders_sends_when_today_only_has_recurring_transactions(
         ),
     )
     subscription = PushSubscription(
+        user_id=test_user.id,
         endpoint="https://example.com/push/1",
         p256dh="key",
         auth="auth",
@@ -199,8 +207,9 @@ def test_process_due_reminders_sends_when_today_only_has_recurring_transactions(
     assert subscription.last_reminder_date == date(2026, 7, 6)
 
 
-def test_process_due_reminders_skips_when_no_spend_checkin_exists(db_session):
+def test_process_due_reminders_skips_when_no_spend_checkin_exists(db_session, test_user):
     subscription = PushSubscription(
+        user_id=test_user.id,
         endpoint="https://example.com/push/2",
         p256dh="key",
         auth="auth",
@@ -214,6 +223,7 @@ def test_process_due_reminders_skips_when_no_spend_checkin_exists(db_session):
     db_session.add(subscription)
     db_session.add(
         DailyCheckIn(
+            user_id=test_user.id,
             checkin_date=date(2026, 7, 6),
             status=DailyCheckInStatus.NO_SPEND,
             confirmed_at=utc_now(),

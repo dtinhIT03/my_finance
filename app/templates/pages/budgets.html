@@ -2,15 +2,101 @@
 
 {% block title %}Ngân sách{% endblock %}
 {% block page_kicker %}Lập kế hoạch từng tháng{% endblock %}
-{% block page_title %}Tạo ngân sách mới{% endblock %}
-{% block page_subtitle %}Bắt đầu tháng mới bằng một khung đủ rõ: chọn mẫu, nhập thu nhập, rồi tinh chỉnh tiếp ở màn chi tiết.{% endblock %}
+{% block page_title %}Ngân sách{% endblock %}
+{% block page_subtitle %}Vào đây để nhìn nhanh tháng đang dùng trước, rồi mới tạo tháng mới khi thật sự cần.{% endblock %}
 
 {% block content %}
-  <section class="form-panel">
+  {% if current_summary %}
+    <section class="hero-card">
+      <p class="label-caps">Tháng đang xem</p>
+      <div class="hero-amount">{{ current_summary.budget_month.month|month_label }}</div>
+      <p class="hero-support">
+        Thu nhập dự kiến {{ current_summary.budget_month.planned_income|currency }} ·
+        Chi thực tế {{ current_summary.total_actual_expense|currency }}
+      </p>
+      {% if current_summary.unallocated_income != 0 %}
+        <div class="note-banner mt-3">
+          {% if current_summary.unallocated_income > 0 %}
+            Chưa phân bổ: {{ current_summary.unallocated_income|currency }}
+          {% else %}
+            Đang phân bổ quá tay: {{ current_summary.unallocated_income|currency }}
+          {% endif %}
+        </div>
+      {% endif %}
+      <div class="hero-actions mt-3">
+        <a class="btn btn-primary" href="/budgets/{{ current_summary.budget_month.month }}">Xem chi tiết</a>
+        <a class="btn btn-outline-dark" href="/transactions/new?month={{ current_summary.budget_month.month }}">Thêm giao dịch</a>
+      </div>
+    </section>
+
+    <section class="compact-metrics">
+      <article class="compact-metric">
+        <span>Chưa phân bổ</span>
+        <strong class="{% if current_summary.unallocated_income < 0 %}amount-negative{% else %}amount-positive{% endif %}">
+          {{ current_summary.unallocated_income|currency }}
+        </strong>
+      </article>
+      <article class="compact-metric">
+        <span>Chi tiêu kế hoạch</span>
+        <strong>{{ current_summary.total_planned_expense|currency }}</strong>
+      </article>
+      <article class="compact-metric">
+        <span>Chi linh hoạt dự kiến</span>
+        <strong>{{ current_summary.total_variable_budget|currency }}</strong>
+      </article>
+      <article class="compact-metric">
+        <span>Chi linh hoạt đã dùng</span>
+        <strong>{{ current_summary.total_variable_actual|currency }}</strong>
+      </article>
+    </section>
+  {% else %}
+    <section class="empty-card">
+      <p>Chưa có tháng ngân sách nào. Tạo tháng đầu tiên để app có dữ liệu tổng quan.</p>
+      <a class="btn btn-primary w-100" href="#new-budget-form">Tạo ngân sách đầu tiên</a>
+    </section>
+  {% endif %}
+
+  <section class="feature-card">
+    <div class="section-heading">
+      <div>
+        <p class="label-caps">Danh sách tháng</p>
+        <h2 class="section-title">Những tháng đã có</h2>
+      </div>
+      <span class="pill-stat">{{ budget_months|length }} tháng</span>
+    </div>
+    {% if budget_months %}
+      <div class="list-stack">
+        {% for budget_month in budget_months %}
+          <a class="budget-month-card" href="/budgets/{{ budget_month.month }}">
+            <p class="month-name">{{ budget_month.month|month_label }}</p>
+            <div class="month-income">{{ budget_month.planned_income|currency }}</div>
+            <div class="budget-meta-row">
+              <span class="row-subtitle">
+                {% if budget_month.template_type %}
+                  {{ budget_month.template_type.value }}
+                {% else %}
+                  CUSTOM
+                {% endif %}
+              </span>
+              <span class="status-pill {% if budget_month.status.value == 'ACTIVE' %}is-active{% elif budget_month.status.value == 'CLOSED' %}is-disabled{% else %}is-pending{% endif %}">
+                {{ budget_month.status.value }}
+              </span>
+            </div>
+          </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-card">
+        <p>Chưa có tháng nào được tạo.</p>
+      </div>
+    {% endif %}
+  </section>
+
+  <section class="form-panel" id="new-budget-form">
     <div class="section-heading">
       <div>
         <p class="label-caps">Khởi tạo tháng</p>
-        <h2 class="section-title">Bắt đầu có chủ đích</h2>
+        <h2 class="section-title">Tạo ngân sách mới</h2>
       </div>
     </div>
     <form action="/budgets" method="post" class="form-grid">
@@ -71,42 +157,6 @@
 
       <button class="btn btn-primary w-100" type="submit">Tạo ngân sách</button>
     </form>
-  </section>
-
-  <section class="feature-card">
-    <div class="section-heading">
-      <div>
-        <p class="label-caps">Danh sách tháng</p>
-        <h2 class="section-title">Những tháng đã có</h2>
-      </div>
-      <span class="pill-stat">{{ budget_months|length }} tháng</span>
-    </div>
-    {% if budget_months %}
-      <div class="list-stack">
-        {% for budget_month in budget_months %}
-          <a class="budget-month-card" href="/budgets/{{ budget_month.month }}">
-            <p class="month-name">{{ budget_month.month|month_label }}</p>
-            <div class="month-income">{{ budget_month.planned_income|currency }}</div>
-            <div class="budget-meta-row">
-              <span class="row-subtitle">
-                {% if budget_month.template_type %}
-                  {{ budget_month.template_type.value }}
-                {% else %}
-                  CUSTOM
-                {% endif %}
-              </span>
-              <span class="status-pill {% if budget_month.status.value == 'ACTIVE' %}is-active{% elif budget_month.status.value == 'CLOSED' %}is-disabled{% else %}is-pending{% endif %}">
-                {{ budget_month.status.value }}
-              </span>
-            </div>
-          </a>
-        {% endfor %}
-      </div>
-    {% else %}
-      <div class="empty-card">
-        <p>Chưa có tháng nào được tạo.</p>
-      </div>
-    {% endif %}
   </section>
 {% endblock %}
 

@@ -1,39 +1,33 @@
 {% extends "base.html" %}
 
 {% block title %}Ăn uống{% endblock %}
-{% block page_title %}Module ăn uống{% endblock %}
+{% block page_title %}Ăn uống{% endblock %}
 {% block page_subtitle %}Nhìn nhanh lunch, trà đá và ngân sách ăn còn lại mỗi ngày của {{ selected_month|month_label }}.{% endblock %}
 
 {% block content %}
   {% if food %}
-    <section class="row g-3 mt-1">
-      <div class="col-6">
-        <article class="metric-card">
-          <p>Ngân sách ăn tháng</p>
-          <strong>{{ food.food_parent.item.planned_amount|currency }}</strong>
-        </article>
-      </div>
-      <div class="col-6">
-        <article class="metric-card">
-          <p>Còn lại</p>
-          <strong>{{ food.food_parent.remaining_amount|currency }}</strong>
-        </article>
-      </div>
-      <div class="col-6">
-        <article class="metric-card">
-          <p>TB/ngày</p>
-          <strong>{{ food.daily_food_budget|currency }}</strong>
-        </article>
-      </div>
-      <div class="col-6">
-        <article class="metric-card">
-          <p>Còn lại mỗi ngày</p>
-          <strong>{{ food.remaining_daily_food_budget|currency }}</strong>
-        </article>
-      </div>
+    <section class="compact-metrics">
+      <article class="compact-metric">
+        <span>Ngân sách ăn tháng</span>
+        <strong>{{ food.food_parent.item.planned_amount|currency }}</strong>
+      </article>
+      <article class="compact-metric">
+        <span>Còn lại</span>
+        <strong class="{% if food.food_parent.remaining_amount < 0 %}amount-negative{% else %}amount-positive{% endif %}">
+          {{ food.food_parent.remaining_amount|currency }}
+        </strong>
+      </article>
+      <article class="compact-metric">
+        <span>Trung bình/ngày</span>
+        <strong>{{ food.daily_food_budget|currency }}</strong>
+      </article>
+      <article class="compact-metric">
+        <span>Còn lại mỗi ngày</span>
+        <strong>{{ food.remaining_daily_food_budget|currency }}</strong>
+      </article>
     </section>
 
-    <section class="feature-card mt-3">
+    <section class="feature-card">
       <div class="mini-row">
         <span>Giá ăn trưa trung bình</span>
         <strong>{{ food.average_lunch_price|currency }}</strong>
@@ -48,8 +42,13 @@
       </div>
     </section>
 
-    <section class="feature-card mt-3">
-      <h2 class="h5">Phân rã mục con</h2>
+    <section class="feature-card">
+      <div class="section-heading">
+        <div>
+          <p class="label-caps">Ăn uống</p>
+          <h2 class="section-title">Các mục con</h2>
+        </div>
+      </div>
       {% for child in food.food_parent.children %}
         <div class="mini-row">
           <div>
@@ -64,15 +63,20 @@
     </section>
 
     {% if food.warnings %}
-      <section class="feature-card mt-3">
-        <h2 class="h5">Cảnh báo</h2>
+      <section class="feature-card">
+        <div class="section-heading">
+          <div>
+            <p class="label-caps">Cảnh báo</p>
+            <h2 class="section-title">Cần để ý</h2>
+          </div>
+        </div>
         {% for level, message in food.warnings %}
-          <div class="alert alert-{{ level }} mb-2">{{ message }}</div>
+          <div class="notice-card notice-warm mt-3">{{ message }}</div>
         {% endfor %}
       </section>
     {% endif %}
   {% else %}
-    <section class="feature-card mt-2">
+    <section class="feature-card">
       <p class="mb-0">Tháng này chưa có module ăn uống.</p>
     </section>
   {% endif %}

@@ -10,7 +10,7 @@ from app.services.reminder_service import build_reminder_settings_summary
 from app.services.transaction_service import list_transactions
 from app.utils.time import local_today
 from app.web import templates
-from app.routes.helpers import build_context
+from app.routes.helpers import build_context, current_user_id
 
 
 router = APIRouter()
@@ -22,11 +22,12 @@ def dashboard(
     month: str | None = Query(default=None),
     session: Session = Depends(get_db_session),
 ):
+    user_id = current_user_id(request)
     selected_month = month
     today = local_today()
 
     if selected_month is None:
-        latest = get_current_or_latest_month(session, today)
+        latest = get_current_or_latest_month(session, user_id, today)
         selected_month = latest.month if latest else None
 
     if selected_month is None:
@@ -43,9 +44,9 @@ def dashboard(
             ),
         )
 
-    dashboard_data = build_dashboard(session, selected_month, today)
-    budget_months = list_budget_months(session)
-    reminder_summary = build_reminder_settings_summary(session)
+    dashboard_data = build_dashboard(session, user_id, selected_month, today)
+    budget_months = list_budget_months(session, user_id)
+    reminder_summary = build_reminder_settings_summary(session, user_id)
     return templates.TemplateResponse(
         request,
         "pages/dashboard.html",
@@ -56,7 +57,7 @@ def dashboard(
                 "budget_months": budget_months,
                 "selected_month": selected_month,
                 "reminder_summary": reminder_summary,
-                "recent_transactions": list_transactions(session, selected_month)[:3],
+                "recent_transactions": list_transactions(session, user_id, selected_month)[:3],
                 "today": today,
             },
         ),

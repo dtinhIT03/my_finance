@@ -11,6 +11,9 @@
     <p class="label-caps">Tổng thu nhập dự kiến</p>
     <div class="hero-amount">{{ summary.budget_month.planned_income|currency }}</div>
     <p class="hero-support">Phân bổ gốc {{ summary.total_top_level_allocation|currency }} · Chi tiêu kế hoạch {{ summary.total_planned_expense|currency }}</p>
+    <div class="hero-actions mt-3">
+      <a class="btn btn-primary" href="#budget-item-form">Tạo budget item</a>
+    </div>
     {% if summary.unallocated_income != 0 %}
       <div class="note-banner mt-3">
         {% if summary.unallocated_income > 0 %}
@@ -22,23 +25,23 @@
     {% endif %}
   </section>
 
-  <section class="metric-grid">
-    <article class="metric-card">
-      <p>Chưa phân bổ</p>
+  <section class="compact-metrics">
+    <article class="compact-metric">
+      <span>Chưa phân bổ</span>
       <strong class="{% if summary.unallocated_income < 0 %}amount-negative{% else %}amount-positive{% endif %}">
         {{ summary.unallocated_income|currency }}
       </strong>
     </article>
-    <article class="metric-card">
-      <p>Chi thực tế</p>
+    <article class="compact-metric">
+      <span>Chi thực tế</span>
       <strong>{{ summary.total_actual_expense|currency }}</strong>
     </article>
-    <article class="metric-card">
-      <p>Ngân sách biến đổi</p>
+    <article class="compact-metric">
+      <span>Chi linh hoạt dự kiến</span>
       <strong>{{ summary.total_variable_budget|currency }}</strong>
     </article>
-    <article class="metric-card">
-      <p>Biến đổi đã dùng</p>
+    <article class="compact-metric">
+      <span>Chi linh hoạt đã dùng</span>
       <strong>{{ summary.total_variable_actual|currency }}</strong>
     </article>
   </section>
@@ -105,7 +108,7 @@
     {% endif %}
   </section>
 
-  <section class="form-panel">
+  <section class="form-panel" id="budget-item-form">
     <div class="section-heading">
       <div>
         <p class="label-caps">Thêm hạng mục</p>
@@ -146,6 +149,24 @@
         <input class="form-control" name="code" placeholder="de_trong_de_app_tu_slug">
       </div>
       <button class="btn btn-primary w-100" type="submit">Thêm item</button>
+    </form>
+  </section>
+
+  <section class="feature-card">
+    <div class="section-heading">
+      <div>
+        <p class="label-caps">Quản lý tháng</p>
+        <h2 class="section-title">Thao tác ngân sách</h2>
+      </div>
+    </div>
+    <form
+      action="/budgets/{{ summary.budget_month.month }}/delete"
+      method="post"
+      class="mt-3"
+      data-confirm-submit="Xoá ngân sách {{ summary.budget_month.month|month_label }}? Toàn bộ budget item, giao dịch và khoản định kỳ của tháng này cũng sẽ bị xoá."
+    >
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="btn btn-danger w-100" type="submit">Xoá ngân sách tháng này</button>
     </form>
   </section>
 {% endblock %}

@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.models import DailyCheckIn, PushSubscription, Transaction
+from app.models import BudgetMonth, DailyCheckIn, PushSubscription, Transaction
 from app.models.enums import DailyCheckInStatus, TransactionSource
 from app.schemas.reminder import DailyCheckInInput, PushSubscriptionInput, ReminderPreferenceInput
 from app.utils.time import utc_now
@@ -24,10 +24,13 @@ class ReminderDispatchResult:
     detail: str | None = None
 
 
-def record_no_spend_checkin(session: Session, data: DailyCheckInInput) -> DailyCheckIn:
-    checkin = session.scalar(select(DailyCheckIn).where(DailyCheckIn.checkin_date == data.checkin_date))
+def record_no_spend_checkin(session: Session, user_id: int, data: DailyCheckInInput) -> DailyCheckIn:
+    checkin = session.scalar(
+        select(DailyCheckIn).where(DailyCheckIn.user_id == user_id, DailyCheckIn.checkin_date == data.checkin_date)
+    )
     if checkin is None:
         checkin = DailyCheckIn(
+            user_id=user_id,
             checkin_date=data.checkin_date,
             status=data.status,
             confirmed_at=utc_now(),
@@ -40,11 +43,12 @@ def record_no_spend_checkin(session: Session, data: DailyCheckInInput) -> DailyC
     return checkin
 
 
-def upsert_subscription(session: Session, data: PushSubscriptionInput) -> PushSubscription:
+def upsert_subscription(session: Session, user_id: int, data: PushSubscriptionInput) -> PushSubscription:
     subscription = session.scalar(select(PushSubscription).where(PushSubscription.endpoint == data.endpoint))
     now = utc_now()
     if subscription is None:
         subscription = PushSubscription(
+            user_id=user_id,
             endpoint=data.endpoint,
             p256dh=data.p256dh,
             auth=data.auth,
@@ -56,6 +60,7 @@ def upsert_subscription(session: Session, data: PushSubscriptionInput) -> PushSu
         )
         session.add(subscription)
     else:
+        subscription.user_id = user_id
         subscription.p256dh = data.p256dh
         subscription.auth = data.auth
         subscription.enabled = data.enabled
@@ -66,8 +71,10 @@ def upsert_subscription(session: Session, data: PushSubscriptionInput) -> PushSu
     return subscription
 
 
-def update_subscription_preferences(session: Session, data: ReminderPreferenceInput) -> PushSubscription:
-    subscription = session.scalar(select(PushSubscription).where(PushSubscription.endpoint == data.endpoint))
+def update_subscription_preferences(session: Session, user_id: int, data: ReminderPreferenceInput) -> PushSubscription:
+    subscription = session.scalar(
+        select(PushSubscription).where(PushSubscription.user_id == user_id, PushSubscription.endpoint == data.endpoint)
+    )
     if subscription is None:
         raise ValueError("Thiết bị này chưa subscribe push notification.")
     subscription.enabled = data.enabled
@@ -101,9 +108,10 @@ def due_subscriptions(session: Session, today: date) -> list[PushSubscription]:
     return list(session.scalars(select(PushSubscription).where(PushSubscription.enabled.is_(True))))
 
 
-def has_manual_transaction_for_day(session: Session, day: date) -> bool:
+def has_manual_transaction_for_day(session: Session, user_id: int, day: date) -> bool:
     return session.scalar(
-        select(Transaction.id).where(
+        select(Transaction.id).join(BudgetMonth).where(
+            BudgetMonth.user_id == user_id,
             Transaction.transaction_date == day,
             Transaction.deleted_at.is_(None),
             Transaction.source == TransactionSource.MANUAL,
@@ -111,8 +119,10 @@ def has_manual_transaction_for_day(session: Session, day: date) -> bool:
     ) is not None
 
 
-def has_no_spend_checkin_for_day(session: Session, day: date) -> bool:
-    return session.scalar(select(DailyCheckIn.id).where(DailyCheckIn.checkin_date == day)) is not None
+def has_no_spend_checkin_for_day(session: Session, user_id: int, day: date) -> bool:
+    return session.scalar(
+        select(DailyCheckIn.id).where(DailyCheckIn.user_id == user_id, DailyCheckIn.checkin_date == day)
+    ) is not None
 
 
 def reminder_delivery_configured() -> bool:
@@ -175,8 +185,8 @@ def process_due_reminders(
             reminder_enabled=subscription.enabled,
             reminder_time=subscription.reminder_time,
             now_local=now_local,
-            has_manual_transaction=has_manual_transaction_for_day(session, target_day),
-            has_no_spend_checkin=has_no_spend_checkin_for_day(session, target_day),
+            has_manual_transaction=has_manual_transaction_for_day(session, subscription.user_id, target_day),
+            has_no_spend_checkin=has_no_spend_checkin_for_day(session, subscription.user_id, target_day),
             last_reminder_date=subscription.last_reminder_date,
         ):
             results.append(ReminderDispatchResult(subscription.id, "skipped"))
@@ -205,11 +215,12 @@ def process_due_reminders(
     return results
 
 
-def build_reminder_settings_summary(session: Session) -> dict:
+def build_reminder_settings_summary(session: Session, user_id: int) -> dict:
     settings = get_settings()
     subscriptions = list(
         session.scalars(
             select(PushSubscription).order_by(PushSubscription.updated_at.desc(), PushSubscription.id.desc())
+            .where(PushSubscription.user_id == user_id)
         )
     )
     enabled_subscriptions = [subscription for subscription in subscriptions if subscription.enabled]

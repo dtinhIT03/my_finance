@@ -40,6 +40,10 @@ def add_flash(request: Request, level: str, message: str) -> None:
     request.session["flash_messages"] = queue
 
 
+def current_user_id(request: Request) -> int:
+    return int(request.session["user_id"])
+
+
 def pop_flashes(request: Request) -> list[dict[str, str]]:
     flashes = request.session.get("flash_messages", [])
     request.session["flash_messages"] = []
@@ -53,6 +57,7 @@ def build_context(request: Request, extra: Mapping | None = None) -> dict:
         "flash_messages": pop_flashes(request),
         "active_path": request.url.path,
         "last_deleted_transaction_id": request.session.get("last_deleted_transaction_id"),
+        "current_username": request.session.get("username"),
     }
     if extra:
         context.update(extra)

@@ -1,5 +1,6 @@
 from fastapi import APIRouter
 
+from app.routes.auth import router as auth_router
 from app.routes.budgets import router as budgets_router
 from app.routes.dashboard import router as dashboard_router
 from app.routes.food import router as food_router
@@ -10,6 +11,7 @@ from app.routes.transactions import router as transactions_router
 
 
 router = APIRouter()
+router.include_router(auth_router)
 router.include_router(dashboard_router)
 router.include_router(budgets_router)
 router.include_router(transactions_router)

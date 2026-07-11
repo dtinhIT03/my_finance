@@ -11,7 +11,7 @@ from app.services.errors import NotFoundError, ValidationError
 from app.services.transaction_service import create_transaction
 
 
-def list_occurrences(session: Session, month: str) -> list[RecurringOccurrence]:
+def list_occurrences(session: Session, user_id: int, month: str) -> list[RecurringOccurrence]:
     return list(
         session.scalars(
             select(RecurringOccurrence)
@@ -21,17 +21,18 @@ def list_occurrences(session: Session, month: str) -> list[RecurringOccurrence]:
                 joinedload(RecurringOccurrence.budget_month),
             )
             .join(RecurringOccurrence.budget_month)
-            .where(RecurringOccurrence.budget_month.has(month=month))
+            .where(RecurringOccurrence.budget_month.has(month=month), RecurringOccurrence.budget_month.has(user_id=user_id))
             .order_by(RecurringOccurrence.id)
         )
     )
 
 
-def update_occurrence(session: Session, data: RecurringOccurrenceUpdateInput) -> RecurringOccurrence:
+def update_occurrence(session: Session, user_id: int, data: RecurringOccurrenceUpdateInput) -> RecurringOccurrence:
     occurrence = session.scalar(
         select(RecurringOccurrence)
         .options(joinedload(RecurringOccurrence.recurring_expense), joinedload(RecurringOccurrence.budget_month))
-        .where(RecurringOccurrence.id == data.occurrence_id)
+        .join(RecurringOccurrence.budget_month)
+        .where(RecurringOccurrence.id == data.occurrence_id, RecurringOccurrence.budget_month.has(user_id=user_id))
     )
     if occurrence is None:
         raise NotFoundError("Không tìm thấy recurring occurrence.")
@@ -62,6 +63,7 @@ def update_occurrence(session: Session, data: RecurringOccurrenceUpdateInput) ->
 
         transaction = create_transaction(
             session,
+            user_id,
             TransactionInput(
                 budget_item_id=item.id,
                 transaction_date=date.fromisoformat(f"{occurrence.budget_month.month}-01"),

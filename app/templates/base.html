@@ -120,12 +120,14 @@
         </div>
       </main>
 
-      {% include "components/nav.html" %}
-      <a class="fab-add" href="/transactions/new" aria-label="Thêm giao dịch">
-        <svg class="app-icon app-icon--lg" viewBox="0 0 24 24" aria-hidden="true">
-          <use href="#icon-plus"></use>
-        </svg>
-      </a>
+      {% block app_nav %}
+        {% include "components/nav.html" %}
+        <a class="fab-add" href="/transactions/new" aria-label="Thêm giao dịch">
+          <svg class="app-icon app-icon--lg" viewBox="0 0 24 24" aria-hidden="true">
+            <use href="#icon-plus"></use>
+          </svg>
+        </a>
+      {% endblock %}
     </div>
 
     <script src="https://unpkg.com/htmx.org@2.0.4"></script>

@@ -1,13 +1,15 @@
 from collections.abc import Iterator
 
 import pytest
+from sqlalchemy import select
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.db import get_db_session
 from app.main import app
-from app.models import Base
+from app.models import Base, User
+from app.services.auth_service import seed_default_users
 
 
 @pytest.fixture()
@@ -39,3 +41,11 @@ def test_client(db_session: Session):
         yield client
 
     app.dependency_overrides.clear()
+
+
+@pytest.fixture()
+def test_user(db_session: Session) -> User:
+    seed_default_users(db_session)
+    user = db_session.scalar(select(User).where(User.username == "ericnguyen"))
+    assert user is not None
+    return user

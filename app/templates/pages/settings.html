@@ -9,6 +9,21 @@
   <section class="feature-card">
     <div class="section-heading">
       <div>
+        <p class="label-caps">Tài khoản</p>
+        <h2 class="section-title">Đang dùng: {{ current_username }}</h2>
+      </div>
+    </div>
+    <div class="quick-actions">
+      <form action="/logout" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button class="btn btn-outline-dark w-100" type="submit">Đăng xuất</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="feature-card">
+    <div class="section-heading">
+      <div>
         <p class="label-caps">Reminder & Push</p>
         <h2 class="section-title">Cài đặt cho thiết bị này</h2>
       </div>

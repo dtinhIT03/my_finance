@@ -5,6 +5,7 @@ from app.models.recurring import RecurringExpense, RecurringOccurrence
 from app.models.reminder import DailyCheckIn, PushSubscription
 from app.models.setting import AppSetting
 from app.models.transaction import Transaction
+from app.models.user import User
 
 __all__ = [
     "AppSetting",
@@ -18,4 +19,5 @@ __all__ = [
     "RecurringExpense",
     "RecurringOccurrence",
     "Transaction",
+    "User",
 ]

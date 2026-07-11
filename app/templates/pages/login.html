@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+
+{% block title %}Đăng nhập{% endblock %}
+{% block page_kicker %}Tài khoản{% endblock %}
+{% block page_title %}Đăng nhập{% endblock %}
+{% block page_subtitle %}Chọn đúng tài khoản để dữ liệu ngân sách và giao dịch không lẫn nhau.{% endblock %}
+{% block appbar_action %}{% endblock %}
+{% block app_nav %}{% endblock %}
+
+{% block content %}
+  <section class="form-panel">
+    <form action="/login" method="post" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div>
+        <label class="form-label">Tài khoản</label>
+        <input class="form-control" name="username" autocomplete="username" required autofocus>
+      </div>
+      <div>
+        <label class="form-label">Mật khẩu</label>
+        <input class="form-control" type="password" name="password" autocomplete="current-password" required>
+      </div>
+      <button class="btn btn-primary w-100" type="submit">Vào app</button>
+    </form>
+  </section>
+{% endblock %}

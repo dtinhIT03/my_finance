@@ -8,7 +8,7 @@ class Settings(BaseSettings):
     app_env: str = "development"
     app_name: str = "Personal Finance App"
     secret_key: str = "change-me"
-    database_url: str = "sqlite:///data/app.db"
+    database_url: str = "sqlite:///data/prod-copy.db"
     session_secure: bool = False
     timezone: str = "Asia/Ho_Chi_Minh"
     default_reminder_time: str = "21:00"

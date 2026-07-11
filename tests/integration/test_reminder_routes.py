@@ -1,7 +1,19 @@
 import re
 
 
+def login_as(test_client, username: str, password: str):
+    login_page = test_client.get("/login")
+    csrf_token = re.search(r'name="csrf_token" value="([^"]+)"', login_page.text).group(1)
+    response = test_client.post(
+        "/login",
+        data={"csrf_token": csrf_token, "username": username, "password": password},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303
+
+
 def test_save_push_subscription_via_settings_json_route(test_client, db_session):
+    login_as(test_client, "ericnguyen", "ericnguyen")
     settings_page = test_client.get("/settings")
     csrf_token = re.search(r'csrfToken:\s*"([^"]+)"', settings_page.text).group(1)
 

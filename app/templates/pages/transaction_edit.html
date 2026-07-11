@@ -13,6 +13,18 @@
 {% endblock %}
 
 {% block content %}
+  {% set transaction_type_labels = {
+    'EXPENSE': 'Chi tiêu',
+    'INCOME': 'Thu nhập',
+    'SAVING_TRANSFER': 'Chuyển tiết kiệm',
+    'DEBT_PAYMENT': 'Trả nợ'
+  } %}
+  {% set payment_method_labels = {
+    'CASH': 'Tiền mặt',
+    'BANK_TRANSFER': 'Chuyển khoản',
+    'E_WALLET': 'Ví điện tử',
+    'CARD': 'Thẻ'
+  } %}
   <section class="form-panel">
     <form action="/transactions/{{ transaction.id }}/update" method="post" class="form-grid">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -29,9 +41,15 @@
         </div>
         <div>
           <label class="form-label">Danh mục</label>
-          <select class="form-select" name="budget_item_id">
+          <select class="form-select" name="budget_item_id" data-budget-item-picker>
             {% for item in leaf_items %}
-              <option value="{{ item.id }}" {% if item.id == transaction.budget_item_id %}selected{% endif %}>{{ item.name }}</option>
+              <option
+                value="{{ item.id }}"
+                data-default-transaction-type="{% if item.kind.value == 'SAVING' %}SAVING_TRANSFER{% elif item.kind.value == 'DEBT' %}DEBT_PAYMENT{% else %}EXPENSE{% endif %}"
+                {% if item.id == transaction.budget_item_id %}selected{% endif %}
+              >
+                {{ item.name }}
+              </option>
             {% endfor %}
           </select>
         </div>
@@ -42,7 +60,9 @@
           <label class="form-label">Loại</label>
           <select class="form-select" name="transaction_type">
             {% for value in ['EXPENSE', 'INCOME', 'SAVING_TRANSFER', 'DEBT_PAYMENT'] %}
-              <option value="{{ value }}" {% if transaction.transaction_type.value == value %}selected{% endif %}>{{ value }}</option>
+              <option value="{{ value }}" {% if transaction.transaction_type.value == value %}selected{% endif %}>
+                {{ transaction_type_labels.get(value, value) }}
+              </option>
             {% endfor %}
           </select>
         </div>
@@ -50,7 +70,9 @@
           <label class="form-label">Phương thức thanh toán</label>
           <select class="form-select" name="payment_method">
             {% for value in ['CASH', 'BANK_TRANSFER', 'E_WALLET', 'CARD'] %}
-              <option value="{{ value }}" {% if transaction.payment_method.value == value %}selected{% endif %}>{{ value }}</option>
+              <option value="{{ value }}" {% if transaction.payment_method.value == value %}selected{% endif %}>
+                {{ payment_method_labels.get(value, value) }}
+              </option>
             {% endfor %}
           </select>
         </div>
@@ -73,6 +95,8 @@
 {% block scripts %}
   <script>
     const amountInput = document.querySelector(".amount-input");
+    const budgetItemPicker = document.querySelector("[data-budget-item-picker]");
+    const transactionTypeSelect = document.querySelector("select[name='transaction_type']");
 
     function normalizeRaw(raw) {
       return String(raw || "").replace(/\D/g, "").replace(/^0+(?=\d)/, "");
@@ -97,5 +121,12 @@
         amountInput.value = amountInput.dataset.raw || "";
       });
     }
+
+    budgetItemPicker?.addEventListener("change", () => {
+      const defaultTransactionType = budgetItemPicker.selectedOptions?.[0]?.dataset.defaultTransactionType;
+      if (transactionTypeSelect && defaultTransactionType) {
+        transactionTypeSelect.value = defaultTransactionType;
+      }
+    });
   </script>
 {% endblock %}

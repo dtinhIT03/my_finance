@@ -4,13 +4,13 @@ from datetime import date
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Transaction
+from app.models import BudgetMonth, Transaction
 from app.constants.categories import FOOD_PARENT_CODE
 from app.services.budget_service import summarize_budget_month
 
 
-def build_food_dashboard(session: Session, month: str, today: date) -> dict | None:
-    summary = summarize_budget_month(session, month)
+def build_food_dashboard(session: Session, user_id: int, month: str, today: date) -> dict | None:
+    summary = summarize_budget_month(session, user_id, month)
     food_parent = next((item for item in summary.top_level_items if item.item.code == FOOD_PARENT_CODE), None)
     if food_parent is None:
         return None

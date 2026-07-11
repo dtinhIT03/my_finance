@@ -4,12 +4,12 @@ from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date
 
-from sqlalchemy import Select, func, select
+from sqlalchemy import Select, delete, func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.constants.budget_templates import BudgetTemplate, BudgetTemplateItem, get_template
 from app.constants.categories import DEFAULT_RECURRING_ITEMS
-from app.models import BudgetItem, BudgetMonth, FundAccount, RecurringExpense, RecurringOccurrence, Transaction
+from app.models import BudgetItem, BudgetMonth, FundAccount, FundEntry, RecurringExpense, RecurringOccurrence, Transaction
 from app.models.enums import (
     BudgetItemKind,
     BudgetMonthStatus,
@@ -84,32 +84,33 @@ def seed_reference_data(session: Session) -> None:
     session.commit()
 
 
-def list_budget_months(session: Session) -> list[BudgetMonth]:
+def list_budget_months(session: Session, user_id: int) -> list[BudgetMonth]:
     return list(
         session.scalars(
-            select(BudgetMonth).order_by(BudgetMonth.month.desc())
+            select(BudgetMonth).where(BudgetMonth.user_id == user_id).order_by(BudgetMonth.month.desc())
         )
     )
 
 
-def get_budget_month(session: Session, month: str) -> BudgetMonth:
+def get_budget_month(session: Session, user_id: int, month: str) -> BudgetMonth:
     budget_month = session.scalar(
         select(BudgetMonth)
         .options(selectinload(BudgetMonth.budget_items))
-        .where(BudgetMonth.month == month)
+        .where(BudgetMonth.user_id == user_id, BudgetMonth.month == month)
     )
     if budget_month is None:
         raise NotFoundError("Không tìm thấy ngân sách tháng.")
     return budget_month
 
 
-def create_budget_month(session: Session, data: BudgetMonthCreateInput) -> BudgetMonth:
-    if session.scalar(select(BudgetMonth).where(BudgetMonth.month == data.month)):
+def create_budget_month(session: Session, user_id: int, data: BudgetMonthCreateInput) -> BudgetMonth:
+    if session.scalar(select(BudgetMonth).where(BudgetMonth.user_id == user_id, BudgetMonth.month == data.month)):
         raise ValidationError("Tháng này đã tồn tại.")
 
     if data.source_month:
-        source = get_budget_month(session, data.source_month)
+        source = get_budget_month(session, user_id, data.source_month)
         budget_month = BudgetMonth(
+            user_id=user_id,
             month=data.month,
             planned_income=data.planned_income,
             template_type=TemplateType.CUSTOM if source.template_type is None else source.template_type,
@@ -122,6 +123,7 @@ def create_budget_month(session: Session, data: BudgetMonthCreateInput) -> Budge
     else:
         template_type = data.template_type or TemplateType.CUSTOM
         budget_month = BudgetMonth(
+            user_id=user_id,
             month=data.month,
             planned_income=data.planned_income,
             template_type=template_type,
@@ -142,8 +144,24 @@ def create_budget_month(session: Session, data: BudgetMonthCreateInput) -> Budge
     return budget_month
 
 
-def update_budget_item_amount(session: Session, month: str, data: BudgetItemUpdateInput) -> BudgetMonthSummary:
-    budget_month = get_budget_month(session, month)
+def delete_budget_month(session: Session, user_id: int, month: str) -> BudgetMonth:
+    budget_month = get_budget_month(session, user_id, month)
+    transaction_ids = list(
+        session.scalars(select(Transaction.id).where(Transaction.budget_month_id == budget_month.id))
+    )
+
+    if transaction_ids:
+        session.execute(delete(FundEntry).where(FundEntry.transaction_id.in_(transaction_ids)))
+
+    session.execute(delete(RecurringOccurrence).where(RecurringOccurrence.budget_month_id == budget_month.id))
+    session.execute(delete(Transaction).where(Transaction.budget_month_id == budget_month.id))
+    session.delete(budget_month)
+    session.commit()
+    return budget_month
+
+
+def update_budget_item_amount(session: Session, user_id: int, month: str, data: BudgetItemUpdateInput) -> BudgetMonthSummary:
+    budget_month = get_budget_month(session, user_id, month)
     item = session.scalar(
         select(BudgetItem)
         .options(selectinload(BudgetItem.children))
@@ -157,11 +175,11 @@ def update_budget_item_amount(session: Session, month: str, data: BudgetItemUpda
     month_items = list(session.scalars(select(BudgetItem).where(BudgetItem.budget_month_id == budget_month.id)))
     _validate_month_item_hierarchy(month_items)
     session.commit()
-    return summarize_budget_month(session, month)
+    return summarize_budget_month(session, user_id, month)
 
 
-def create_budget_item(session: Session, month: str, data: BudgetItemCreateInput) -> BudgetMonthSummary:
-    budget_month = get_budget_month(session, month)
+def create_budget_item(session: Session, user_id: int, month: str, data: BudgetItemCreateInput) -> BudgetMonthSummary:
+    budget_month = get_budget_month(session, user_id, month)
     parent = None
     if data.parent_id is not None:
         parent = session.scalar(
@@ -200,14 +218,14 @@ def create_budget_item(session: Session, month: str, data: BudgetItemCreateInput
     month_items = list(session.scalars(select(BudgetItem).where(BudgetItem.budget_month_id == budget_month.id)))
     _validate_month_item_hierarchy(month_items)
     session.commit()
-    return summarize_budget_month(session, month)
+    return summarize_budget_month(session, user_id, month)
 
 
-def summarize_budget_month(session: Session, month: str) -> BudgetMonthSummary:
+def summarize_budget_month(session: Session, user_id: int, month: str) -> BudgetMonthSummary:
     budget_month = session.scalar(
         select(BudgetMonth)
         .options(selectinload(BudgetMonth.budget_items))
-        .where(BudgetMonth.month == month)
+        .where(BudgetMonth.user_id == user_id, BudgetMonth.month == month)
     )
     if budget_month is None:
         raise NotFoundError("Không tìm thấy ngân sách tháng.")
@@ -275,8 +293,8 @@ def summarize_budget_month(session: Session, month: str) -> BudgetMonthSummary:
     )
 
 
-def get_leaf_budget_items(session: Session, month: str) -> list[BudgetItem]:
-    budget_month = get_budget_month(session, month)
+def get_leaf_budget_items(session: Session, user_id: int, month: str) -> list[BudgetItem]:
+    budget_month = get_budget_month(session, user_id, month)
     children_parent_ids = {item.parent_id for item in budget_month.budget_items if item.parent_id is not None}
     return [item for item in budget_month.budget_items if item.id not in children_parent_ids]
 
@@ -369,9 +387,9 @@ def _validate_month_item_hierarchy(items: list[BudgetItem]) -> None:
             raise ValidationError(f"Tổng mục con của '{item.name}' đang vượt mục cha.")
 
 
-def get_current_or_latest_month(session: Session, today: date) -> BudgetMonth | None:
+def get_current_or_latest_month(session: Session, user_id: int, today: date) -> BudgetMonth | None:
     current_key = today.strftime("%Y-%m")
-    current = session.scalar(select(BudgetMonth).where(BudgetMonth.month == current_key))
+    current = session.scalar(select(BudgetMonth).where(BudgetMonth.user_id == user_id, BudgetMonth.month == current_key))
     if current:
         return current
-    return session.scalar(select(BudgetMonth).order_by(BudgetMonth.month.desc()))
+    return session.scalar(select(BudgetMonth).where(BudgetMonth.user_id == user_id).order_by(BudgetMonth.month.desc()))

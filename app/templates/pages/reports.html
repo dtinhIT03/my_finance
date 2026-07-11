@@ -6,6 +6,12 @@
 {% block page_subtitle %}Số liệu chính đi trước, biểu đồ đi sau. Mục tiêu là để bạn hiểu tháng này đang cân bằng hay lệch nhịp ở đâu.{% endblock %}
 
 {% block content %}
+  {% set payment_method_labels = {
+    'CASH': 'Tiền mặt',
+    'BANK_TRANSFER': 'Chuyển khoản',
+    'E_WALLET': 'Ví điện tử',
+    'CARD': 'Thẻ'
+  } %}
   {% if budget_months %}
     <section class="pill-row" aria-label="Chọn tháng báo cáo">
       {% for budget_month in budget_months %}
@@ -38,7 +44,7 @@
     <div class="section-heading">
       <div>
         <p class="label-caps">Chi tiêu chính</p>
-        <h2 class="section-title">Top-level categories</h2>
+        <h2 class="section-title">Hạng mục chính</h2>
       </div>
     </div>
     {% if report.top_level_spend %}
@@ -82,7 +88,9 @@
           <div class="list-row">
             <div>
               <div class="row-title">{{ transaction.budget_item.name }}</div>
-              <div class="row-subtitle">{{ transaction.transaction_date|date_vi }} · {{ transaction.payment_method.value }}</div>
+              <div class="row-subtitle">
+                {{ transaction.transaction_date|date_vi }} · {{ payment_method_labels.get(transaction.payment_method.value, transaction.payment_method.value) }}
+              </div>
             </div>
             <div class="row-amount {% if is_income %}amount-positive{% else %}amount-negative{% endif %}">
               {% if is_income %}+{% else %}-{% endif %}{{ transaction.amount|currency }}

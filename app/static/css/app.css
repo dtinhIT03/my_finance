@@ -351,6 +351,40 @@ textarea {
   line-height: 1.05;
 }
 
+.compact-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: rgba(255, 252, 248, 0.72);
+  box-shadow: var(--shadow-sm);
+}
+
+.compact-metric {
+  min-width: 0;
+  padding: 12px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.56);
+}
+
+.compact-metric span {
+  display: block;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.compact-metric strong {
+  display: block;
+  margin-top: 6px;
+  font-size: clamp(1rem, 4.4vw, 1.36rem);
+  line-height: 1.12;
+  word-break: break-word;
+}
+
 .hero-card {
   position: relative;
   overflow: hidden;
@@ -393,6 +427,18 @@ textarea {
   margin: 16px 0 0;
   max-width: 34rem;
   line-height: 1.6;
+}
+
+.hero-actions {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.hero-actions .btn {
+  flex: 1 1 160px;
 }
 
 .pill-row,
@@ -551,6 +597,19 @@ textarea {
   background: linear-gradient(135deg, #1b4e16, #226820);
 }
 
+.btn-danger {
+  background: var(--danger-soft);
+  color: var(--danger);
+  border-color: rgba(181, 53, 38, 0.18);
+  box-shadow: 0 12px 24px rgba(181, 53, 38, 0.1);
+}
+
+.btn-danger:hover,
+.btn-danger:focus {
+  background: var(--danger);
+  color: #fff;
+}
+
 .btn-outline-dark,
 .btn-light {
   background: rgba(255, 255, 255, 0.6);
@@ -593,12 +652,14 @@ textarea {
 .form-control,
 .form-select {
   min-height: 56px;
-  border: 1px solid transparent;
+  border: 1px solid rgba(104, 86, 65, 0.12);
   border-radius: 18px;
   padding: 14px 16px;
-  background: rgba(255, 255, 255, 0.7);
+  background: rgba(255, 252, 248, 0.88);
   color: var(--text);
-  box-shadow: inset 0 -1px 0 rgba(21, 66, 18, 0.16);
+  box-shadow:
+    inset 0 -1px 0 rgba(21, 66, 18, 0.12),
+    0 8px 20px rgba(53, 38, 26, 0.04);
 }
 
 textarea.form-control {
@@ -606,10 +667,25 @@ textarea.form-control {
   resize: vertical;
 }
 
+.form-select {
+  padding-right: 46px;
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  background-image:
+    linear-gradient(45deg, transparent 50%, rgba(21, 66, 18, 0.85) 50%),
+    linear-gradient(135deg, rgba(21, 66, 18, 0.85) 50%, transparent 50%);
+  background-position:
+    calc(100% - 21px) calc(50% - 2px),
+    calc(100% - 15px) calc(50% - 2px);
+  background-size: 6px 6px, 6px 6px;
+  background-repeat: no-repeat;
+}
+
 .form-control:focus,
 .form-select:focus {
   border-color: rgba(21, 66, 18, 0.34);
-  background: rgba(255, 255, 255, 0.92);
+  background-color: rgba(255, 255, 255, 0.96);
   box-shadow: 0 0 0 4px rgba(21, 66, 18, 0.08);
 }
 
@@ -864,6 +940,47 @@ textarea.form-control {
   border-left: 2px solid rgba(21, 66, 18, 0.12);
 }
 
+.budget-item-details {
+  margin-top: 14px;
+}
+
+.budget-item-details > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 46px;
+  padding: 11px 14px;
+  border: 1px solid rgba(104, 86, 65, 0.12);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.58);
+  color: var(--accent);
+  cursor: pointer;
+  font-weight: 700;
+  list-style: none;
+}
+
+.budget-item-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.details-chevron {
+  width: 10px;
+  height: 10px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform 0.16s ease;
+}
+
+.budget-item-details[open] > summary {
+  background: rgba(222, 234, 219, 0.74);
+}
+
+.budget-item-details[open] .details-chevron {
+  transform: rotate(225deg);
+}
+
 .budget-inline-form {
   display: flex;
   gap: 10px;
@@ -1049,6 +1166,17 @@ textarea.form-control {
   border-color: transparent;
 }
 
+.quick-category-grid--compact {
+  gap: 10px;
+}
+
+.quick-category-grid--compact .quick-category span {
+  min-width: 116px;
+  min-height: 44px;
+  padding: 10px 14px;
+  font-size: 0.92rem;
+}
+
 .quick-details {
   border-radius: 24px;
   border: 1px solid rgba(104, 86, 65, 0.1);
@@ -1061,6 +1189,19 @@ textarea.form-control {
   list-style: none;
   font-weight: 700;
   color: var(--muted);
+}
+
+.quick-details[open] summary {
+  margin-bottom: 2px;
+}
+
+.quick-details--compact {
+  padding: 14px 16px;
+  background: rgba(248, 242, 235, 0.74);
+}
+
+.quick-details--compact summary {
+  font-size: 0.98rem;
 }
 
 .quick-details summary::-webkit-details-marker {
@@ -1134,6 +1275,49 @@ textarea.form-control {
   gap: 14px;
 }
 
+.mini-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 13px 0;
+  border-top: 1px solid rgba(104, 86, 65, 0.12);
+}
+
+.mini-row:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.mini-row > span:first-child,
+.mini-row .small {
+  color: var(--muted);
+}
+
+.mini-row strong,
+.mini-row > span:last-child {
+  font-weight: 800;
+  text-align: right;
+}
+
+.fund-list,
+.fund-progress-stack {
+  display: grid;
+  gap: 14px;
+}
+
+.fund-head {
+  display: grid;
+  gap: 14px;
+}
+
+.fund-balance {
+  color: var(--accent);
+  font-family: "Playfair Display", serif;
+  font-size: clamp(2rem, 7vw, 3.2rem);
+  line-height: 1;
+}
+
 .search-shell {
   display: flex;
   align-items: center;
@@ -1145,6 +1329,19 @@ textarea.form-control {
   background: rgba(240, 232, 223, 0.75);
   color: var(--muted);
   box-shadow: var(--shadow-sm);
+}
+
+.search-shell input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--text);
+}
+
+.search-shell input::placeholder {
+  color: var(--muted-soft);
 }
 
 .inline-icon {
@@ -1187,8 +1384,8 @@ details > summary {
     font-size: 2.6rem;
   }
 
-  .page-subtitle {
-    font-size: 0.98rem;
+  .page-intro .page-subtitle {
+    display: none;
   }
 
   .metric-grid,
@@ -1229,6 +1426,10 @@ details > summary {
   }
 
   .metric-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .compact-metrics {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 

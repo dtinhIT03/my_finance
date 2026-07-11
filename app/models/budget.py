@@ -7,9 +7,11 @@ from app.models.enums import BudgetItemKind, BudgetMonthStatus, TemplateType
 
 class BudgetMonth(TimestampMixin, Base):
     __tablename__ = "budget_months"
+    __table_args__ = (UniqueConstraint("user_id", "month"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    month: Mapped[str] = mapped_column(String(7), unique=True, nullable=False, index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False, index=True)
+    month: Mapped[str] = mapped_column(String(7), nullable=False, index=True)
     planned_income: Mapped[int] = mapped_column(Integer, nullable=False)
     template_type: Mapped[TemplateType] = mapped_column(
         Enum(TemplateType, native_enum=False),
@@ -23,6 +25,7 @@ class BudgetMonth(TimestampMixin, Base):
     )
     notes: Mapped[str | None] = mapped_column(Text)
 
+    user = relationship("User", back_populates="budget_months")
     budget_items = relationship(
         "BudgetItem",
         back_populates="budget_month",

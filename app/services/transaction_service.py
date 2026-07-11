@@ -19,31 +19,35 @@ from app.services.errors import NotFoundError, ValidationError
 from app.utils.time import utc_now
 
 
-def list_transactions(session: Session, month: str | None = None) -> list[Transaction]:
+def list_transactions(session: Session, user_id: int, month: str | None = None) -> list[Transaction]:
     query = (
         select(Transaction)
         .options(joinedload(Transaction.budget_item), joinedload(Transaction.budget_month))
+        .join(BudgetMonth)
+        .where(BudgetMonth.user_id == user_id)
         .where(Transaction.deleted_at.is_(None))
         .order_by(desc(Transaction.transaction_date), desc(Transaction.created_at))
     )
     if month:
-        query = query.join(BudgetMonth).where(BudgetMonth.month == month)
+        query = query.where(BudgetMonth.month == month)
     return list(session.scalars(query))
 
 
-def get_transaction(session: Session, transaction_id: int) -> Transaction:
+def get_transaction(session: Session, user_id: int, transaction_id: int) -> Transaction:
     transaction = session.scalar(
         select(Transaction)
         .options(joinedload(Transaction.budget_item), joinedload(Transaction.budget_month))
-        .where(Transaction.id == transaction_id)
+        .join(BudgetMonth)
+        .where(Transaction.id == transaction_id, BudgetMonth.user_id == user_id)
     )
     if transaction is None:
         raise NotFoundError("Không tìm thấy giao dịch.")
     return transaction
 
 
-def create_transaction(session: Session, data: TransactionInput) -> Transaction:
-    item = _get_budget_item_for_write(session, data.budget_item_id)
+def create_transaction(session: Session, user_id: int, data: TransactionInput) -> Transaction:
+    item = _get_budget_item_for_write(session, user_id, data.budget_item_id)
+    data = _normalize_transaction_type(item, data)
     _validate_transaction_input(item, data)
 
     transaction = Transaction(
@@ -65,9 +69,10 @@ def create_transaction(session: Session, data: TransactionInput) -> Transaction:
     return transaction
 
 
-def update_transaction(session: Session, data: TransactionUpdateInput) -> Transaction:
-    transaction = get_transaction(session, data.transaction_id)
-    item = _get_budget_item_for_write(session, data.budget_item_id)
+def update_transaction(session: Session, user_id: int, data: TransactionUpdateInput) -> Transaction:
+    transaction = get_transaction(session, user_id, data.transaction_id)
+    item = _get_budget_item_for_write(session, user_id, data.budget_item_id)
+    data = _normalize_transaction_type(item, data)
     _validate_transaction_input(item, data)
 
     transaction.budget_month_id = item.budget_month_id
@@ -88,19 +93,19 @@ def update_transaction(session: Session, data: TransactionUpdateInput) -> Transa
     return transaction
 
 
-def soft_delete_transaction(session: Session, transaction_id: int) -> Transaction:
-    transaction = get_transaction(session, transaction_id)
+def soft_delete_transaction(session: Session, user_id: int, transaction_id: int) -> Transaction:
+    transaction = get_transaction(session, user_id, transaction_id)
     transaction.deleted_at = utc_now()
     _remove_related_records(session, transaction)
     session.commit()
     return transaction
 
 
-def restore_transaction(session: Session, transaction_id: int) -> Transaction:
-    transaction = get_transaction(session, transaction_id)
+def restore_transaction(session: Session, user_id: int, transaction_id: int) -> Transaction:
+    transaction = get_transaction(session, user_id, transaction_id)
     if transaction.deleted_at is None:
         return transaction
-    item = _get_budget_item_for_write(session, transaction.budget_item_id)
+    item = _get_budget_item_for_write(session, user_id, transaction.budget_item_id)
     transaction.deleted_at = None
     session.flush()
     _sync_related_records(session, transaction, item, None)
@@ -109,29 +114,34 @@ def restore_transaction(session: Session, transaction_id: int) -> Transaction:
     return transaction
 
 
-def get_last_used_payment_method(session: Session) -> PaymentMethod:
+def get_last_used_payment_method(session: Session, user_id: int) -> PaymentMethod:
     method = session.scalar(
         select(Transaction.payment_method)
+        .join(BudgetMonth)
+        .where(BudgetMonth.user_id == user_id)
         .where(Transaction.deleted_at.is_(None), Transaction.source == TransactionSource.MANUAL)
         .order_by(desc(Transaction.created_at))
     )
     return method or PaymentMethod.CASH
 
 
-def get_last_manual_transaction(session: Session) -> Transaction | None:
+def get_last_manual_transaction(session: Session, user_id: int) -> Transaction | None:
     return session.scalar(
         select(Transaction)
         .options(joinedload(Transaction.budget_item))
+        .join(BudgetMonth)
+        .where(BudgetMonth.user_id == user_id)
         .where(Transaction.deleted_at.is_(None), Transaction.source == TransactionSource.MANUAL)
         .order_by(desc(Transaction.created_at))
     )
 
 
-def _get_budget_item_for_write(session: Session, budget_item_id: int) -> BudgetItem:
+def _get_budget_item_for_write(session: Session, user_id: int, budget_item_id: int) -> BudgetItem:
     item = session.scalar(
         select(BudgetItem)
         .options(joinedload(BudgetItem.children), joinedload(BudgetItem.budget_month))
-        .where(BudgetItem.id == budget_item_id)
+        .join(BudgetMonth)
+        .where(BudgetItem.id == budget_item_id, BudgetMonth.user_id == user_id)
     )
     if item is None:
         raise NotFoundError("Không tìm thấy budget item.")
@@ -158,6 +168,16 @@ def _validate_transaction_input(item: BudgetItem, data: TransactionInput) -> Non
         BudgetItemKind.DEBT,
     }:
         raise ValidationError("EXPENSE không phù hợp với mục SAVING hoặc DEBT.")
+
+
+def _normalize_transaction_type(item: BudgetItem, data: TransactionInput) -> TransactionInput:
+    if item.kind == BudgetItemKind.SAVING:
+        return data.model_copy(update={"transaction_type": TransactionType.SAVING_TRANSFER})
+    if item.kind == BudgetItemKind.DEBT:
+        return data.model_copy(update={"transaction_type": TransactionType.DEBT_PAYMENT})
+    if data.transaction_type in {TransactionType.SAVING_TRANSFER, TransactionType.DEBT_PAYMENT}:
+        return data.model_copy(update={"transaction_type": TransactionType.EXPENSE})
+    return data
 
 
 def _sync_related_records(

@@ -24,18 +24,25 @@
       </div>
     </div>
 
-    <form action="/budgets/{{ month }}/items/{{ node.item.id }}" method="post" class="budget-inline-form">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-      <input class="form-control" type="number" name="planned_amount" value="{{ node.item.planned_amount }}" min="0">
-      <button class="btn btn-outline-dark" type="submit">Lưu</button>
-    </form>
+    <details class="budget-item-details">
+      <summary>
+        <span>{% if node.children %}Xem mục con và chỉnh kế hoạch{% else %}Chỉnh kế hoạch{% endif %}</span>
+        <span class="details-chevron" aria-hidden="true"></span>
+      </summary>
 
-    {% if node.children %}
-      <div class="budget-children">
-        {% for child in node.children %}
-          {{ render_budget_item(child, month, csrf_token, depth + 1) }}
-        {% endfor %}
-      </div>
-    {% endif %}
+      <form action="/budgets/{{ month }}/items/{{ node.item.id }}" method="post" class="budget-inline-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input class="form-control" type="number" name="planned_amount" value="{{ node.item.planned_amount }}" min="0">
+        <button class="btn btn-outline-dark" type="submit">Lưu</button>
+      </form>
+
+      {% if node.children %}
+        <div class="budget-children">
+          {% for child in node.children %}
+            {{ render_budget_item(child, month, csrf_token, depth + 1) }}
+          {% endfor %}
+        </div>
+      {% endif %}
+    </details>
   </article>
 {% endmacro %}

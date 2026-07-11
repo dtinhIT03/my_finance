@@ -6,6 +6,18 @@
 {% block page_subtitle %}Xem lại từng ngày, sửa thật nhanh và giữ toàn bộ dòng tiền trong một giao diện đủ sạch để đọc.{% endblock %}
 
 {% block content %}
+  {% set transaction_type_labels = {
+    'EXPENSE': 'Chi tiêu',
+    'INCOME': 'Thu nhập',
+    'SAVING_TRANSFER': 'Chuyển tiết kiệm',
+    'DEBT_PAYMENT': 'Trả nợ'
+  } %}
+  {% set payment_method_labels = {
+    'CASH': 'Tiền mặt',
+    'BANK_TRANSFER': 'Chuyển khoản',
+    'E_WALLET': 'Ví điện tử',
+    'CARD': 'Thẻ'
+  } %}
   {% if budget_months %}
     <section class="pill-row" aria-label="Lọc theo tháng">
       <a class="month-pill {% if not selected_month %}active{% endif %}" href="/transactions">Tất cả</a>
@@ -21,7 +33,12 @@
     <svg class="app-icon" viewBox="0 0 24 24" aria-hidden="true">
       <use href="#icon-search"></use>
     </svg>
-    <span>Tìm kiếm giao dịch...</span>
+    <input
+      type="search"
+      data-transaction-search
+      placeholder="Tìm danh mục, ghi chú, phương thức..."
+      aria-label="Tìm kiếm giao dịch"
+    >
   </section>
 
   <section class="feature-card">
@@ -55,7 +72,7 @@
               {% set ns.total = ns.total - transaction.amount %}
             {% endif %}
           {% endfor %}
-          <section class="day-group">
+          <section class="day-group" data-day-group>
             <div class="day-header">
               <h2>{{ date_group.grouper|date_vi }}</h2>
               <div class="day-total {% if ns.total >= 0 %}amount-positive{% else %}amount-negative{% endif %}">
@@ -65,12 +82,17 @@
             <div class="list-stack">
               {% for transaction in date_group.list %}
                 {% set is_income = transaction.transaction_type.value == 'INCOME' %}
-                <article class="transaction-card">
+                <article
+                  class="transaction-card"
+                  data-transaction-card
+                  data-search-text="{{ transaction.budget_item.name }} {{ transaction.transaction_type.value }} {{ transaction.payment_method.value }} {{ transaction.note or '' }} {{ transaction.transaction_date.isoformat() }}"
+                >
                   <div class="transaction-icon">{{ transaction.budget_item.name[:1] }}</div>
                   <div class="transaction-content">
                     <strong>{{ transaction.budget_item.name }}</strong>
                     <div class="row-subtitle">
-                      {{ transaction.transaction_type.value }} · {{ transaction.payment_method.value }}
+                      {{ transaction_type_labels.get(transaction.transaction_type.value, transaction.transaction_type.value) }} ·
+                      {{ payment_method_labels.get(transaction.payment_method.value, transaction.payment_method.value) }}
                     </div>
                     {% if transaction.note %}
                       <div class="small">{{ transaction.note }}</div>
@@ -92,6 +114,10 @@
           </section>
         {% endfor %}
       </div>
+      <div class="empty-card d-none" data-transaction-search-empty>
+        <p>Không tìm thấy giao dịch phù hợp.</p>
+        <button class="btn btn-outline-dark w-100" type="button" data-clear-transaction-search>Xóa bộ lọc</button>
+      </div>
     {% else %}
       <div class="empty-card">
         <p>Chưa có giao dịch nào.</p>
@@ -99,4 +125,40 @@
       </div>
     {% endif %}
   </section>
+{% endblock %}
+
+{% block scripts %}
+  <script>
+    const transactionSearchInput = document.querySelector("[data-transaction-search]");
+    const transactionCards = Array.from(document.querySelectorAll("[data-transaction-card]"));
+    const dayGroups = Array.from(document.querySelectorAll("[data-day-group]"));
+    const transactionSearchEmpty = document.querySelector("[data-transaction-search-empty]");
+    const clearTransactionSearch = document.querySelector("[data-clear-transaction-search]");
+
+    function filterTransactions() {
+      const query = transactionSearchInput?.value.trim().toLowerCase() || "";
+      let visibleCount = 0;
+
+      transactionCards.forEach((card) => {
+        const haystack = (card.dataset.searchText || "").toLowerCase();
+        const isVisible = !query || haystack.includes(query);
+        card.hidden = !isVisible;
+        if (isVisible) visibleCount += 1;
+      });
+
+      dayGroups.forEach((group) => {
+        const hasVisibleCard = Array.from(group.querySelectorAll("[data-transaction-card]")).some((card) => !card.hidden);
+        group.hidden = !hasVisibleCard;
+      });
+
+      transactionSearchEmpty?.classList.toggle("d-none", !query || visibleCount > 0);
+    }
+
+    transactionSearchInput?.addEventListener("input", filterTransactions);
+    clearTransactionSearch?.addEventListener("click", () => {
+      transactionSearchInput.value = "";
+      filterTransactions();
+      transactionSearchInput.focus();
+    });
+  </script>
 {% endblock %}
